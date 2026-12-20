@@ -37,7 +37,10 @@ internal static partial class SensitiveText
 
             foreach (var hit in FindInLine(line.Text, kinds))
             {
-                result.Add(new SensitiveMatch(hit.Kind, line.Text.Substring(hit.Start, hit.Length), EstimateBounds(line, hit.Start, hit.Length)));
+                var found = line.Text.Substring(hit.Start, hit.Length);
+                // OCR can read "name @example.com"; the address itself has no spaces.
+                if (hit.Kind == SensitiveKinds.Email) found = found.Replace(" ", "", StringComparison.Ordinal);
+                result.Add(new SensitiveMatch(hit.Kind, found, EstimateBounds(line, hit.Start, hit.Length)));
             }
         }
 

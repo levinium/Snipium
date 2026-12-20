@@ -1,0 +1,8 @@
+# Gitleaks settings for the CI secret scan: the default rules, minus the redaction tests,
+# whose job is to hold made-up tokens that look like real ones.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Fake tokens used to test 'Hide personal info'"
+paths = ['''tests/Snipium\.Tests/Ai/SensitiveTextTests\.cs''']

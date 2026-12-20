@@ -27,7 +27,7 @@ public class SensitiveTextTests
     [InlineData("Contact: jane.doe@example.com today", "jane.doe@example.com")]
     [InlineData("bob+tag@mail.co.uk", "bob+tag@mail.co.uk")]
     [InlineData("From: alice_99@sub.domain.io.", "alice_99@sub.domain.io")]
-    [InlineData("ocr spaced jane @ example.com", "jane @ example.com")]
+    [InlineData("ocr spaced jane @ example.com", "jane@example.com")]
     public void Emails(string text, string expected) => AssertFinds(text, SensitiveKinds.Email, expected);
 
     [Theory]

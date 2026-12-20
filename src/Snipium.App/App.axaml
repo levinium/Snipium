@@ -17,6 +17,16 @@
           <SolidColorBrush x:Key="ToolHover" Color="#E6E8EC" />
           <SolidColorBrush x:Key="ToolChecked" Color="#D6E6FB" />
           <SolidColorBrush x:Key="ToastBg" Color="#F2FFFFFF" />
+          <SolidColorBrush x:Key="SettingsBg" Color="#F3F4F6" />
+          <SolidColorBrush x:Key="NavHover" Color="#E9EBEF" />
+          <SolidColorBrush x:Key="NavSelected" Color="#E2E5EA" />
+          <SolidColorBrush x:Key="InfoBg" Color="#EEF4FD" />
+          <SolidColorBrush x:Key="InfoLine" Color="#D3E2F8" />
+          <SolidColorBrush x:Key="WarnBg" Color="#FFF6E5" />
+          <SolidColorBrush x:Key="WarnLine" Color="#F5DFB3" />
+          <SolidColorBrush x:Key="WarnIcon" Color="#B7791F" />
+          <SolidColorBrush x:Key="GoodIcon" Color="#16A34A" />
+          <SolidColorBrush x:Key="DangerText" Color="#C42B1C" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
           <SolidColorBrush x:Key="ChromeBg" Color="#1F2024" />
@@ -29,6 +39,16 @@
           <SolidColorBrush x:Key="ToolHover" Color="#33363D" />
           <SolidColorBrush x:Key="ToolChecked" Color="#203A5E" />
           <SolidColorBrush x:Key="ToastBg" Color="#F22A2C32" />
+          <SolidColorBrush x:Key="SettingsBg" Color="#1B1C20" />
+          <SolidColorBrush x:Key="NavHover" Color="#26282D" />
+          <SolidColorBrush x:Key="NavSelected" Color="#2D3036" />
+          <SolidColorBrush x:Key="InfoBg" Color="#1E2A3B" />
+          <SolidColorBrush x:Key="InfoLine" Color="#2B3D57" />
+          <SolidColorBrush x:Key="WarnBg" Color="#33291A" />
+          <SolidColorBrush x:Key="WarnLine" Color="#4D3D22" />
+          <SolidColorBrush x:Key="WarnIcon" Color="#F2B84B" />
+          <SolidColorBrush x:Key="GoodIcon" Color="#4ADE80" />
+          <SolidColorBrush x:Key="DangerText" Color="#FF8A80" />
         </ResourceDictionary>
       </ResourceDictionary.ThemeDictionaries>
     </ResourceDictionary>

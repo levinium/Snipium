@@ -20,7 +20,8 @@ internal sealed class HotkeyBox : Button
     {
         _value = value;
         _suspend = suspend;
-        MinWidth = 190;
+        Width = 230;
+        Classes.Add("keycap");
         HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Left;
         Show();
         Click += (_, _) => Start();
@@ -37,7 +38,8 @@ internal sealed class HotkeyBox : Button
     {
         _recording = true;
         _suspend(true);
-        Content = "Press a key combination…";
+        Content = "Press the keys…";
+        Classes.Set("recording", true);
         Focus();
     }
 
@@ -49,7 +51,15 @@ internal sealed class HotkeyBox : Button
         Show();
     }
 
-    private void Show() => Content = string.IsNullOrEmpty(_value) ? "None (click to set)" : _value;
+    private void Show()
+    {
+        Content = string.IsNullOrEmpty(_value) ? "Not set" : _value.Replace("+", " + ", StringComparison.Ordinal);
+        Classes.Set("empty", string.IsNullOrEmpty(_value));
+        Classes.Set("recording", false);
+    }
+
+    /// <summary>Removes the shortcut, as Backspace does.</summary>
+    public void Clear() => Set("");
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
@@ -95,7 +105,7 @@ internal sealed class HotkeyBox : Button
         // A plain letter or digit would fire while typing; require a modifier for those.
         if (mods == HotkeyModifiers.None && k is >= HotkeyKey.A and <= HotkeyKey.D9)
         {
-            Content = "Add Ctrl, Alt, Shift or Win…";
+            Content = OperatingSystem.IsMacOS() ? "Add ⌘, ⌥, ⌃ or ⇧…" : "Add Ctrl, Alt, Shift or Win…";
             return;
         }
         Set(new Hotkey(mods, k).ToString());

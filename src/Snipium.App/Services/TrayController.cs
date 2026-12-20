@@ -4,6 +4,9 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
+using Avalonia.Styling;
+using FluentIcons.Avalonia;
+using FluentIcons.Common;
 using Snipium.Core.Hotkeys;
 
 namespace Snipium.App.Services;
@@ -18,6 +21,8 @@ internal sealed class TrayController : IDisposable
     private readonly AppHost _host;
     private TrayIcon? _icon;
     private NativeMenuItem? _update;
+    private readonly Dictionary<Symbol, Bitmap> _menuIcons = [];
+    private ThemeVariant? _menuIconTheme;
 
     public TrayController(AppHost host) => _host = host;
 
@@ -40,6 +45,9 @@ internal sealed class TrayController : IDisposable
             // menu on click instead, as menu-bar items do.)
             _icon.Clicked += (_, _) => _host.Capture(CaptureAction.Region);
             TrayIcon.SetIcons(Application.Current!, [_icon]);
+
+            // The menu's icons are drawn in the theme's text colour: redraw when it changes.
+            Application.Current!.ActualThemeVariantChanged += (_, _) => Refresh();
             return true;
         }
         catch (Exception e)
@@ -63,9 +71,9 @@ internal sealed class TrayController : IDisposable
 
     private NativeMenu BuildMenu()
     {
-        NativeMenuItem Item(string header, Action run, CaptureAction? hotkeyOf = null)
+        NativeMenuItem Item(string header, Symbol symbol, Action run, CaptureAction? hotkeyOf = null)
         {
-            var item = new NativeMenuItem(header);
+            var item = new NativeMenuItem(header) { Icon = MenuIcon(symbol) };
             if (hotkeyOf is { } a && ToGesture(a) is { } g) item.Gesture = g;
             item.Click += (_, _) => run();
             return item;
@@ -73,35 +81,74 @@ internal sealed class TrayController : IDisposable
 
         var menu = new NativeMenu
         {
-            Item("Capture area", () => _host.Capture(CaptureAction.Region), CaptureAction.Region),
-            Item("Capture window", () => _host.Capture(CaptureAction.Window), CaptureAction.Window),
-            Item("Capture full screen", () => _host.Capture(CaptureAction.FullScreen), CaptureAction.FullScreen),
-            Item("Capture this monitor", () => _host.Capture(CaptureAction.ActiveMonitor), CaptureAction.ActiveMonitor),
-            Item("Capture last area again", () => _host.Capture(CaptureAction.LastRegion), CaptureAction.LastRegion),
-            Item($"Capture after {_host.Settings.DelaySeconds} seconds", () => _host.Capture(CaptureAction.DelayedRegion), CaptureAction.DelayedRegion),
-            Item("Copy text from screen", () => _host.Capture(CaptureAction.TextRegion), CaptureAction.TextRegion),
+            Item("Capture area", Symbol.Screenshot, () => _host.Capture(CaptureAction.Region), CaptureAction.Region),
+            Item("Capture window", Symbol.Window, () => _host.Capture(CaptureAction.Window), CaptureAction.Window),
+            Item("Capture full screen", Symbol.Desktop, () => _host.Capture(CaptureAction.FullScreen), CaptureAction.FullScreen),
+            Item("Capture this monitor", Symbol.TabDesktop, () => _host.Capture(CaptureAction.ActiveMonitor), CaptureAction.ActiveMonitor),
+            Item("Capture last area again", Symbol.ArrowRepeatAll, () => _host.Capture(CaptureAction.LastRegion), CaptureAction.LastRegion),
+            Item($"Capture after {_host.Settings.DelaySeconds} seconds", Symbol.Timer, () => _host.Capture(CaptureAction.DelayedRegion), CaptureAction.DelayedRegion),
+            Item("Copy text from screen", Symbol.ScanText, () => _host.Capture(CaptureAction.TextRegion), CaptureAction.TextRegion),
             new NativeMenuItemSeparator(),
-            Item("Edit image from clipboard", () => _host.Capture(CaptureAction.EditClipboard), CaptureAction.EditClipboard),
-            Item("Open image…", () => _ = _host.OpenFileInEditorAsync()),
-            Item("New blank image", () => _host.OpenBlankEditor()),
-            Item("Recent captures…", () => _host.ShowHistory()),
+            Item("Edit image from clipboard", Symbol.ClipboardImage, () => _host.Capture(CaptureAction.EditClipboard), CaptureAction.EditClipboard),
+            Item("Open image…", Symbol.FolderOpen, () => _ = _host.OpenFileInEditorAsync()),
+            Item("New blank image", Symbol.ImageAdd, () => _host.OpenBlankEditor()),
+            Item("Recent captures…", Symbol.History, () => _host.ShowHistory()),
             new NativeMenuItemSeparator(),
-            Item("Settings…", () => _host.ShowSettings()),
+            Item("Settings…", Symbol.Settings, () => _host.ShowSettings()),
         };
 
         if (_host.Updater.ReadyVersion is { } version)
         {
-            _update = Item($"Restart to update to {version}", () => _host.RestartToUpdate());
+            _update = Item($"Restart to update to {version}", Symbol.ArrowDownload, () => _host.RestartToUpdate());
             menu.Add(_update);
         }
         else if (_host.Updater.IsInstalled)
         {
-            menu.Add(Item("Check for updates", () => _ = _host.CheckForUpdatesAsync()));
+            menu.Add(Item("Check for updates", Symbol.ArrowSync, () => _ = _host.CheckForUpdatesAsync()));
         }
 
         menu.Add(new NativeMenuItemSeparator());
-        menu.Add(Item("Quit Snipium", () => _host.Quit()));
+        menu.Add(Item("Quit Snipium", Symbol.Power, () => _host.Quit()));
         return menu;
+    }
+
+    /// <summary>
+    /// A Fluent icon drawn to a 32 px bitmap (sharp at 200% scaling, shown at 16), in the
+    /// theme's text colour. Cached per theme. Null if drawing fails: the item then shows text only.
+    /// </summary>
+    private Bitmap? MenuIcon(Symbol symbol)
+    {
+        try
+        {
+            var theme = Application.Current!.ActualThemeVariant;
+            if (!Equals(theme, _menuIconTheme))
+            {
+                foreach (var b in _menuIcons.Values) b.Dispose();
+                _menuIcons.Clear();
+                _menuIconTheme = theme;
+            }
+            if (_menuIcons.TryGetValue(symbol, out var cached)) return cached;
+
+            var dark = theme == ThemeVariant.Dark;
+            var icon = new SymbolIcon
+            {
+                Symbol = symbol,
+                FontSize = 16,
+                Foreground = new SolidColorBrush(dark ? Color.Parse("#EDEDED") : Color.Parse("#1F1F1F")),
+            };
+            var box = new Border { Width = 16, Height = 16, Child = icon };
+            box.Measure(new Size(16, 16));
+            box.Arrange(new Rect(0, 0, 16, 16));
+            var bitmap = new RenderTargetBitmap(new PixelSize(32, 32), new Vector(192, 192));
+            bitmap.Render(box);
+            _menuIcons[symbol] = bitmap;
+            return bitmap;
+        }
+        catch (Exception e)
+        {
+            CrashLog.Write(e);
+            return null;
+        }
     }
 
     private string HotkeyText(CaptureAction action, string fallback) =>

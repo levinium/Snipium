@@ -233,6 +233,38 @@ history.Show();
 Shot("30-history", history);
 history.Close();
 
+// ---- Tray menu icons ----
+foreach (var theme in new[] { Avalonia.Styling.ThemeVariant.Light, Avalonia.Styling.ThemeVariant.Dark })
+{
+    app.RequestedThemeVariant = theme;
+    Pump(100);
+    var tray = new TrayController(host);
+    var menuIcon = typeof(TrayController).GetMethod("MenuIcon", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+    var strip = new SKBitmap(32 * 6 + 50, 32, SKColorType.Bgra8888, SKAlphaType.Premul);
+    using (var sc = new SKCanvas(strip))
+    {
+        sc.Clear(theme == Avalonia.Styling.ThemeVariant.Dark ? new SKColor(0x2B, 0x2B, 0x2B) : SKColors.White);
+        var i = 0;
+        foreach (var sym in new[] { FluentIcons.Common.Symbol.Screenshot, FluentIcons.Common.Symbol.Window, FluentIcons.Common.Symbol.Desktop, FluentIcons.Common.Symbol.ScanText, FluentIcons.Common.Symbol.Settings, FluentIcons.Common.Symbol.Power })
+        {
+            var bmp = (Avalonia.Media.Imaging.Bitmap?)menuIcon.Invoke(tray, [sym]);
+            Check(bmp is { PixelSize.Width: 32 }, $"tray menu icon {sym} ({theme})");
+            if (bmp is null) continue;
+            using var ms = new MemoryStream();
+#pragma warning disable CS0618
+            bmp.Save(ms);
+#pragma warning restore CS0618
+            using var decoded = SKBitmap.Decode(ms.ToArray());
+            var inked = 0;
+            for (var y = 0; y < 32; y++) for (var x = 0; x < 32; x++) if (decoded.GetPixel(x, y).Alpha > 64) inked++;
+            Check(inked > 20, $"  icon has ink ({inked} px)");
+            sc.DrawBitmap(decoded, i++ * 40, 0);
+        }
+    }
+    using (var f = File.Create(Path.Combine(output, $"32-tray-icons-{theme}.png"))) strip.Encode(f, SKEncodedImageFormat.Png, 100);
+}
+app.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Light;
+
 // ---- Toast ----
 var toast = new ToastWindow("Saved", @"C:\Users\you\Downloads\Snipium 2026-12-20 14.03.12.png", [("Show in folder", () => { }), ("Open", () => { })], TimeSpan.FromSeconds(30));
 toast.Show();

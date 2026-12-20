@@ -33,13 +33,13 @@
   </Style>
 
   <!-- Ordinary buttons: a light card with a hairline border instead of Fluent's grey slab. -->
-  <Style Selector="Button:not(.tool):not(.swatch):not(.primary)">
+  <Style Selector="Button:not(.tool):not(.swatch):not(.primary):not(.accent):not(.keycap):not(.chip)">
     <Setter Property="Background" Value="{DynamicResource CardBg}" />
     <Setter Property="BorderBrush" Value="{DynamicResource CardLine}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="6" />
   </Style>
-  <Style Selector="Button:not(.tool):not(.swatch):not(.primary):pointerover /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector="Button:not(.tool):not(.swatch):not(.primary):not(.accent):not(.keycap):not(.chip):pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource ToolHover}" />
     <Setter Property="BorderBrush" Value="{DynamicResource CardLine}" />
   </Style>
@@ -97,5 +97,127 @@
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="10" />
     <Setter Property="Padding" Value="14" />
+  </Style>
+
+  <!-- ===== Settings ===== -->
+
+  <!-- Side navigation: quiet rows, the current page marked by an accent bar. -->
+  <Style Selector="ListBox.nav ListBoxItem">
+    <Setter Property="Padding" Value="10,8" />
+    <Setter Property="Margin" Value="0,1" />
+    <Setter Property="CornerRadius" Value="6" />
+  </Style>
+  <Style Selector="ListBox.nav ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource NavHover}" />
+  </Style>
+  <Style Selector="ListBox.nav ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource NavSelected}" />
+  </Style>
+  <Style Selector="ListBox.nav ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource NavSelected}" />
+  </Style>
+  <Style Selector="ListBox.nav ListBoxItem Border.pill">
+    <Setter Property="Opacity" Value="0" />
+    <Setter Property="Background" Value="{DynamicResource SystemAccentColor}" />
+  </Style>
+  <Style Selector="ListBox.nav ListBoxItem:selected Border.pill">
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+  <Style Selector="ListBox.nav ListBoxItem:selected TextBlock">
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+
+  <!-- A group of settings: one card, rows split by hairlines. -->
+  <Style Selector="Border.group">
+    <Setter Property="Background" Value="{DynamicResource CardBg}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CardLine}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="ClipToBounds" Value="True" />
+  </Style>
+  <Style Selector="Border.divider">
+    <Setter Property="Height" Value="1" />
+    <Setter Property="Background" Value="{DynamicResource CardLine}" />
+  </Style>
+  <Style Selector="TextBlock.groupTitle">
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Margin" Value="2,22,0,8" />
+  </Style>
+  <Style Selector="TextBlock.rowTitle">
+    <Setter Property="FontSize" Value="14" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="TextBlock.rowHint">
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Foreground" Value="{DynamicResource Subtle}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="0,2,0,0" />
+  </Style>
+  <Style Selector=":disabled TextBlock.rowTitle, :disabled TextBlock.rowHint">
+    <Setter Property="Opacity" Value="0.5" />
+  </Style>
+
+  <!-- Notices at the top of a page. -->
+  <Style Selector="Border.infobar">
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Padding" Value="14,11" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Background" Value="{DynamicResource InfoBg}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource InfoLine}" />
+  </Style>
+  <Style Selector="Border.infobar.warn">
+    <Setter Property="Background" Value="{DynamicResource WarnBg}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource WarnLine}" />
+  </Style>
+
+  <!-- Shortcuts shown as keycaps. -->
+  <Style Selector="Button.keycap">
+    <Setter Property="Background" Value="{DynamicResource ChromeBg}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CardLine}" />
+    <Setter Property="BorderThickness" Value="1,1,1,2" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="Padding" Value="12,6" />
+    <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, Menlo, monospace" />
+    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.keycap:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource ToolHover}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CardLine}" />
+  </Style>
+  <Style Selector="Button.keycap.empty">
+    <Setter Property="Foreground" Value="{DynamicResource Subtle}" />
+    <Setter Property="FontFamily" Value="{DynamicResource ContentControlThemeFontFamily}" />
+    <Setter Property="FontStyle" Value="Italic" />
+  </Style>
+  <Style Selector="Button.keycap.recording:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BorderBrush" Value="{DynamicResource SystemAccentColor}" />
+  </Style>
+  <Style Selector="Button.keycap.recording">
+    <Setter Property="BorderBrush" Value="{DynamicResource SystemAccentColor}" />
+    <Setter Property="Foreground" Value="{DynamicResource SystemAccentColor}" />
+    <Setter Property="FontFamily" Value="{DynamicResource ContentControlThemeFontFamily}" />
+    <Setter Property="FontStyle" Value="Normal" />
+  </Style>
+
+  <!-- File-name tokens: click to insert. -->
+  <Style Selector="Button.chip">
+    <Setter Property="Background" Value="{DynamicResource ChromeBg}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CardLine}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="12" />
+    <Setter Property="Padding" Value="10,3" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Margin" Value="0,0,6,6" />
+  </Style>
+  <Style Selector="Button.chip:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource ToolHover}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CardLine}" />
+  </Style>
+
+  <!-- Destructive buttons. -->
+  <Style Selector="Button.danger">
+    <Setter Property="Foreground" Value="{DynamicResource DangerText}" />
   </Style>
 </Styles>
