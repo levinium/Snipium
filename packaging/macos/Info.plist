@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- The app bundle's Info.plist. The Packages workflow fills in VERSION.
+     LSUIElement makes Snipium a menu-bar app: no Dock icon and no app menu, only its status item.
+     There is deliberately no usage-description key for screen capture: macOS has none. Screen
+     Recording is a privacy permission the system asks for itself (with its own wording) the first
+     time the app captures the screen, or when it calls CGRequestScreenCaptureAccess; the person
+     then allows it in System Settings > Privacy & Security > Screen & System Audio Recording.
+     The global hotkey (Carbon RegisterEventHotKey) and the clipboard need no permission or key. -->
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key>
+  <string>Snipium</string>
+  <key>CFBundleDisplayName</key>
+  <string>Snipium</string>
+  <key>CFBundleIdentifier</key>
+  <string>com.levinium.snipium</string>
+  <key>CFBundleExecutable</key>
+  <string>Snipium</string>
+  <key>CFBundleIconFile</key>
+  <string>snipium.icns</string>
+  <key>CFBundlePackageType</key>
+  <string>APPL</string>
+  <key>CFBundleShortVersionString</key>
+  <string>VERSION</string>
+  <key>CFBundleVersion</key>
+  <string>VERSION</string>
+  <key>LSMinimumSystemVersion</key>
+  <string>12.0</string>
+  <key>LSApplicationCategoryType</key>
+  <string>public.app-category.utilities</string>
+  <key>LSUIElement</key>
+  <true/>
+  <key>NSHighResolutionCapable</key>
+  <true/>
+  <key>NSHumanReadableCopyright</key>
+  <string>Copyright (c) 2026 levinium. MIT licence.</string>
+</dict>
+</plist>

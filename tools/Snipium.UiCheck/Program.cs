@@ -1,0 +1,276 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Threading;
+using SkiaSharp;
+using Snipium.App;
+using Snipium.App.Capture;
+using Snipium.App.Editor;
+using Snipium.App.Services;
+using Snipium.App.Views;
+using Snipium.Core.Imaging;
+using Snipium.Core.Platform;
+using Snipium.Core.Settings;
+using Snipium.Core.Storage;
+using PixelRect = Snipium.Core.Imaging.PixelRect;
+
+var output = Path.GetFullPath(args.Length > 0 ? args[0] : "uicheck");
+Directory.CreateDirectory(output);
+var work = Path.Combine(Path.GetTempPath(), "snipium-uicheck-" + Environment.ProcessId);
+Directory.CreateDirectory(work);
+AppPaths.RootOverride = Path.Combine(work, "appdata");
+
+AppBuilder.Configure<App>()
+    .UseSkia()
+    .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
+    .WithInterFont()
+    .SetupWithoutStarting();
+
+var failures = new List<string>();
+void Check(bool ok, string what)
+{
+    Console.WriteLine((ok ? "PASS " : "FAIL ") + what);
+    if (!ok) failures.Add(what);
+}
+
+void Pump(int ms = 300)
+{
+    var until = DateTime.UtcNow.AddMilliseconds(ms);
+    while (DateTime.UtcNow < until)
+    {
+        Dispatcher.UIThread.RunJobs();
+        Thread.Sleep(15);
+    }
+    Dispatcher.UIThread.RunJobs();
+}
+
+void WaitTask(Task task, int seconds = 60)
+{
+    var until = DateTime.UtcNow.AddSeconds(seconds);
+    while (!task.IsCompleted && DateTime.UtcNow < until)
+    {
+        Dispatcher.UIThread.RunJobs();
+        Thread.Sleep(10);
+    }
+    if (!task.IsCompleted) throw new TimeoutException();
+    task.GetAwaiter().GetResult();
+}
+
+void Shot(string name, TopLevel window)
+{
+    Pump(400);
+    var frame = window.CaptureRenderedFrame();
+#pragma warning disable CS0618
+    frame?.Save(Path.Combine(output, name + ".png"));
+#pragma warning restore CS0618
+    Console.WriteLine("  screenshot " + name + ".png");
+}
+
+var app = (App)Application.Current!;
+var host = new AppHost(app, null, new NullPlatform());
+app.Host = host;
+host.Settings.KeepHistory = true;
+
+var desktop = FakeDesktop(1600, 900);
+
+// ---- Overlay ----
+var snapshot = new DesktopSnapshot(desktop, new PixelRect(0, 0, 1600, 900),
+    [new ScreenInfo("Display 1", new PixelRect(0, 0, 1600, 900), new PixelRect(0, 0, 1600, 860), 1, true)]);
+var windows = new List<WindowInfo> { new(1, "Quarterly report — Notes", "notes", new PixelRect(180, 120, 760, 520)) };
+using (var session = new OverlaySession(snapshot, windows, OverlayPurpose.Image))
+{
+    var view = new OverlayView(session, host.Settings, new PixelPoint(0, 0), 1);
+    var win = new Window { Width = 1600, Height = 900, Content = view };
+    win.Show();
+    session.MoveCursor(420, 300);
+    Shot("01-overlay-hover-window", win);
+    Check(session.HoverWindow?.Title == "Quarterly report — Notes", "overlay highlights the window under the pointer");
+
+    session.MoveCursor(1000, 200);
+    session.BeginDrag();
+    session.MoveCursor(1380, 470);
+    Shot("02-overlay-dragging", win);
+    Check(session.Selection is { Width: 381, Height: 271 }, "drag makes a selection of the right size");
+
+    session.EndDrag();
+    var result = session.Result.Result;
+    Check(result?.Area == new PixelRect(1000, 200, 381, 271), "releasing finishes with the selected area");
+    win.Close();
+}
+
+using (var session = new OverlaySession(snapshot, windows, OverlayPurpose.Image))
+{
+    session.MoveCursor(300, 200); // inside the window
+    session.BeginDrag();
+    session.EndDrag();
+    Check(session.Result.Result?.Window?.Handle == 1, "a click captures the window under the pointer");
+}
+
+using (var session = new OverlaySession(snapshot, [], OverlayPurpose.Text))
+{
+    var view = new OverlayView(session, host.Settings, new PixelPoint(0, 0), 1);
+    var win = new Window { Width = 1600, Height = 900, Content = view };
+    win.Show();
+    session.MoveCursor(1500, 840); // near the corner: the magnifier flips inside
+    Shot("03-overlay-text-corner", win);
+    session.PickColor();
+    Check(session.Result.Result?.PickedColor is { Length: 7 }, "C picks the colour under the pointer");
+    win.Close();
+}
+
+// ---- Screen mapping (macOS points vs pixels) ----
+
+// ---- Preview ----
+var capture = desktop.Crop(new PixelRect(180, 120, 760, 520));
+var preview = new PreviewWindow(host, capture, null, windows[0], new PixelPoint(800, 450));
+preview.Show();
+Shot("04-preview", preview);
+preview.Close();
+
+// ---- Editor ----
+var editor = host.OpenEditor(capture);
+editor.Width = 1300;
+editor.Height = 820;
+Pump(600);
+Shot("05-editor-empty", editor);
+
+var doc = (EditorDocument)typeof(EditorWindow).GetField("_doc", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(editor)!;
+var canvas = (EditorCanvas)typeof(EditorWindow).GetField("_canvas", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(editor)!;
+var red = Color.Parse("#E5243B");
+doc.Add(new LineAnnotation { Kind = LineKind.Arrow, Start = new Point(560, 420), End = new Point(380, 300), Color = red, StrokeWidth = 5 });
+doc.Add(new RectAnnotation { Kind = RectKind.Rectangle, A = new Point(40, 90), B = new Point(330, 170), Color = red, StrokeWidth = 4 });
+doc.Add(new RectAnnotation { Kind = RectKind.Ellipse, A = new Point(400, 200), B = new Point(560, 260), Color = Color.Parse("#22C55E"), StrokeWidth = 4 });
+doc.Add(new RectAnnotation { Kind = RectKind.Highlight, A = new Point(40, 200), B = new Point(360, 228), Color = Color.Parse("#FFE14D") });
+doc.Add(new RectAnnotation { Kind = RectKind.Pixelate, A = new Point(40, 250), B = new Point(330, 290), Strength = 10 });
+doc.Add(new RectAnnotation { Kind = RectKind.Blur, A = new Point(40, 300), B = new Point(330, 340), Strength = 8 });
+doc.Add(new TextAnnotation { Position = new Point(380, 420), Text = "Click here first", FontSize = 26, Color = red });
+doc.Add(new CalloutAnnotation { A = new Point(470, 40), B = new Point(720, 120), Tail = new Point(420, 160), Text = "This total is wrong — should be 1,240", FontSize = 17, Color = Color.Parse("#3B82F6"), StrokeWidth = 3 });
+doc.Add(new StepAnnotation { Center = new Point(30, 80), Number = 1, Color = Color.Parse("#3B82F6") });
+doc.Add(new StepAnnotation { Center = new Point(380, 190), Number = 2, Color = Color.Parse("#3B82F6") });
+doc.Add(new PenAnnotation { Color = Color.Parse("#8B5CF6"), StrokeWidth = 4 });
+var pen = (PenAnnotation)doc.Annotations[^1];
+for (var t = 0.0; t < Math.PI * 2; t += 0.15) pen.Points.Add(new Point(640 + Math.Cos(t) * 60, 330 + Math.Sin(t) * 30 + t * 4));
+doc.Add(new RectAnnotation { Kind = RectKind.Magnify, A = new Point(590, 400), B = new Point(740, 500), Color = Color.Parse("#1F2937"), StrokeWidth = 4, CornerRadius = 10 });
+doc.NotifyChanged();
+Shot("06-editor-markup", editor);
+Check(doc.Annotations.Count == 12 && doc.CanUndo, "markup added, undo available");
+
+canvas.Select(doc.Annotations[7]);
+Shot("07-editor-callout-selected", editor);
+
+doc.Undo();
+Check(doc.Annotations.Count == 11, "undo removes the last change");
+doc.Redo();
+Check(doc.Annotations.Count == 12, "redo puts it back");
+
+doc.Add(new RectAnnotation { Kind = RectKind.Spotlight, A = new Point(380, 400), B = new Point(600, 450) });
+canvas.Select(null);
+Shot("08-editor-spotlight", editor);
+
+var flat = doc.Flatten();
+File.WriteAllBytes(Path.Combine(output, "09-export.png"), ImageIO.Encode(flat, ImageFormat.Png));
+Check(flat.Width == capture.Width && flat.Height == capture.Height, "export keeps the picture's size");
+
+doc.SetFrame(new FrameSettings(Border: 0, Padding: 0, CornerRadius: 12, Shadow: true));
+var framed = doc.Flatten();
+File.WriteAllBytes(Path.Combine(output, "10-export-framed.png"), ImageIO.Encode(framed, ImageFormat.Png));
+Check(framed.Width > capture.Width, "the frame adds room for its shadow");
+
+doc.Crop(new PixelRect(20, 20, 400, 300));
+Check(doc.Width == 400 && doc.Height == 300, "crop");
+doc.Undo();
+Check(doc.Width == capture.Width, "crop undone");
+
+// AI, when the models are present.
+var ai = host.Ai;
+foreach (var f in Enum.GetValues<Snipium.Core.Ai.AiFeature>()) Console.WriteLine($"  AI {f}: {ai.UnavailableReason(f) ?? "ready"}");
+if (ai.UnavailableReason(Snipium.Core.Ai.AiFeature.TextRecognition) is null)
+{
+    var redact = typeof(EditorWindow).GetMethod("RedactAsync", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+    var before = doc.Annotations.Count;
+    WaitTask((Task)redact.Invoke(editor, null)!);
+    var hidden = doc.Annotations.Count - before;
+    Check(hidden >= 2, $"Hide personal info hid the email and phone number ({hidden} areas)");
+    Shot("11-editor-redacted", editor);
+}
+if (ai.UnavailableReason(Snipium.Core.Ai.AiFeature.ObjectEraser) is null)
+{
+    var mask = new byte[doc.Width * doc.Height];
+    for (var y = 380; y < 470; y++) for (var x = 590; x < 740; x++) mask[y * doc.Width + x] = 255;
+    var erased = ai.EraseAsync(doc.Base, mask);
+    WaitTask(erased, 120);
+    File.WriteAllBytes(Path.Combine(output, "12-ai-erase.png"), ImageIO.Encode(erased.Result, ImageFormat.Png));
+}
+
+// Dark theme editor.
+app.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark;
+typeof(EditorWindow).GetMethod("SetTool", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public)!.Invoke(editor, [EditorTool.Text]);
+Shot("13-editor-dark-text-tool", editor);
+app.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Light;
+editor.Close();
+
+// ---- Settings ----
+var settings = new SettingsWindow(host) { Width = 860, Height = 680 };
+settings.Show();
+for (var i = 0; i < 8; i++)
+{
+    settings.SelectPage(i);
+    Shot($"20-settings-{i}", settings);
+}
+app.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark;
+settings.SelectPage(2);
+Shot("28-settings-shortcuts-dark", settings);
+app.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Light;
+settings.Close();
+
+// ---- History ----
+host.History.Add(ImageIO.Encode(capture, ImageFormat.Png), capture.Width, capture.Height, "Quarterly report — Notes", 50);
+host.History.Add(ImageIO.Encode(desktop, ImageFormat.Png), desktop.Width, desktop.Height, null, 50);
+var history = new HistoryWindow(host);
+history.Show();
+Shot("30-history", history);
+history.Close();
+
+// ---- Toast ----
+var toast = new ToastWindow("Saved", @"C:\Users\you\Downloads\Snipium 2026-12-20 14.03.12.png", [("Show in folder", () => { }), ("Open", () => { })], TimeSpan.FromSeconds(30));
+toast.Show();
+Shot("31-toast", toast);
+toast.Close();
+
+Console.WriteLine(failures.Count == 0 ? "ALL PASSED" : $"{failures.Count} FAILED");
+try { Directory.Delete(work, true); } catch (IOException) { }
+return failures.Count == 0 ? 0 : 1;
+
+// A made-up desktop: wallpaper, a notes window with personal details, a toolbar.
+static PixelImage FakeDesktop(int w, int h)
+{
+    using var bmp = new SKBitmap(new SKImageInfo(w, h, SKColorType.Bgra8888, SKAlphaType.Unpremul));
+    using var c = new SKCanvas(bmp);
+    using (var bg = new SKPaint { Shader = SKShader.CreateLinearGradient(new SKPoint(0, 0), new SKPoint(w, h), [new SKColor(0x1E, 0x3A, 0x5F), new SKColor(0x6D, 0x28, 0x6E)], SKShaderTileMode.Clamp) })
+    {
+        c.DrawRect(0, 0, w, h, bg);
+    }
+    using var white = new SKPaint { Color = SKColors.White, IsAntialias = true };
+    using var title = new SKPaint { Color = new SKColor(0xF1, 0xF3, 0xF5) };
+    using var ink = new SKPaint { Color = new SKColor(0x22, 0x22, 0x22), IsAntialias = true };
+    using var blue = new SKPaint { Color = new SKColor(0x25, 0x63, 0xEB), IsAntialias = true };
+    using var font = new SKFont(SKTypeface.FromFamilyName("Segoe UI"), 22);
+    using var big = new SKFont(SKTypeface.FromFamilyName("Segoe UI", SKFontStyle.Bold), 30);
+    c.DrawRoundRect(180, 120, 760, 520, 8, 8, white);
+    c.DrawRect(180, 120, 760, 40, title);
+    c.DrawText("Quarterly report — Notes", 200, 148, font, ink);
+    c.DrawText("Q4 summary", 220, 210, big, ink);
+    c.DrawText("Contact: jordan.smith@example.com", 220, 260, font, ink);
+    c.DrawText("Phone: +1 (555) 013-2748", 220, 300, font, ink);
+    c.DrawText("Server: 192.168.20.14", 220, 340, font, ink);
+    c.DrawText("Revenue  $1,204,330   Costs  $830,120", 220, 400, font, ink);
+    c.DrawText("Total   $374,210", 220, 440, big, ink);
+    c.DrawRoundRect(740, 560, 160, 48, 8, 8, blue);
+    c.DrawText("Approve", 775, 592, font, white);
+    for (var i = 0; i < 6; i++) c.DrawRoundRect(1060 + i * 70, 820, 52, 52, 10, 10, new SKPaint { Color = new SKColor((byte)(60 + i * 30), 120, 200) });
+    var image = new PixelImage(w, h);
+    System.Runtime.InteropServices.Marshal.Copy(bmp.GetPixels(), image.Pixels, 0, image.Pixels.Length);
+    return image;
+}

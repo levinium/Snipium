@@ -1,0 +1,16 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Snipium.App/Snipium.App.csproj" />
+    <Project Path="src/Snipium.Core/Snipium.Core.csproj" />
+    <Project Path="src/Snipium.Ai/Snipium.Ai.csproj" />
+    <Project Path="src/Snipium.Platform.Windows/Snipium.Platform.Windows.csproj" />
+    <Project Path="src/Snipium.Platform.MacOS/Snipium.Platform.MacOS.csproj" />
+    <Project Path="src/Snipium.Platform.Linux/Snipium.Platform.Linux.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/Snipium.UiCheck/Snipium.UiCheck.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Snipium.Tests/Snipium.Tests.csproj" />
+  </Folder>
+</Solution>

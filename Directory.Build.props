@@ -1,0 +1,13 @@
+<Project>
+  <PropertyGroup>
+    <!-- Plain net10.0 everywhere: Snipium ships on Windows, macOS and Linux, so no project may
+         take a -windows target. Platform code checks OperatingSystem.IsX() at run time. -->
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Authors>levinium</Authors>
+    <Copyright>Copyright (c) 2026 levinium</Copyright>
+  </PropertyGroup>
+</Project>

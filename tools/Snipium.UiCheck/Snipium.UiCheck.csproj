@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Drives Snipium's windows headlessly (Skia rendering, scripted input) and saves
+       screenshots: overlay, preview, editor with every tool, settings pages, history.
+       A development check, not shipped. Usage: Snipium.UiCheck <output folder> -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Headless" />
+    <PackageReference Include="Avalonia.Skia" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Snipium.App\Snipium.App.csproj" />
+  </ItemGroup>
+</Project>

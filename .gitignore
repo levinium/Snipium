@@ -1,0 +1,19 @@
+bin/
+obj/
+dist/
+release/
+artifacts/
+*.user
+.vs/
+.vscode/
+.idea/
+TestResults/
+node_modules/
+# Files the form checks write while running.
+tests/output/
+
+# UI check screenshots
+uicheck/
+
+# AI models: fetched by tools/fetch-models.ps1, never committed.
+src/Snipium.Ai/models/

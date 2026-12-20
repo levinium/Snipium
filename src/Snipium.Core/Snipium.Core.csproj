@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <!-- Everything that needs no UI and no operating system: settings, file names, history,
+       the platform contracts each Snipium.Platform.* project fulfils, and pixel helpers. -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="Snipium.Tests" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Snipium.Core\Snipium.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Snipium.Tests" />
+    <!-- The throwaway hardware probe in tools/WinProbe; not part of the solution. -->
+    <InternalsVisibleTo Include="WinProbe" />
+  </ItemGroup>
+</Project>

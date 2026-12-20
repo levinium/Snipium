@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- On-device AI: face detection, OCR, object eraser, background removal. Implements
+       Snipium.Core.Ai.IAiServices. Models are fetched by tools/fetch-models.ps1 into models/
+       (not in git) and copied beside the app. -->
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- GeneratePathProperty gives $(PkgRapidOcrNet), used below to bundle its OCR models. -->
+    <PackageReference Include="RapidOcrNet" GeneratePathProperty="true" />
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" />
+    <PackageReference Include="SkiaSharp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Snipium.Core\Snipium.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Snipium.Tests" />
+  </ItemGroup>
+
+  <!-- The models, as this project's own content, so every project referencing Snipium.Ai (the app,
+       the tests) gets them in models/ beside its program, on build and on publish.
+       - models/*.onnx: face, eraser and background models from tools/fetch-models.ps1.
+       - models/v5/*: PaddleOCR PP-OCRv5 from the RapidOcrNet package. The package's own build
+         step only copies them for projects that reference it directly, so they're listed here. -->
+  <ItemGroup>
+    <None Include="models\**\*" Exclude="models\**\*.partial"
+          Link="models\%(RecursiveDir)%(Filename)%(Extension)"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
+    <None Include="$(PkgRapidOcrNet)\models\v5\*.*"
+          Link="models\v5\%(Filename)%(Extension)"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+</Project>

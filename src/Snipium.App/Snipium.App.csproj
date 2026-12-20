@@ -1,0 +1,47 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- WinExe hides the console window on Windows and is ignored on macOS and Linux. -->
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>Snipium</AssemblyName>
+    <RootNamespace>Snipium.App</RootNamespace>
+    <Version>0.1.0</Version>
+    <Product>Snipium</Product>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ApplicationIcon Condition="Exists('Assets\snipium.ico')">Assets\snipium.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Controls.ColorPicker" />
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
+    <PackageReference Include="Avalonia.Fonts.Inter" />
+    <PackageReference Include="Avalonia.Skia" />
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="FluentIcons.Avalonia" />
+    <PackageReference Include="SkiaSharp" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux" />
+    <PackageReference Include="Velopack" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AvaloniaResource Include="Assets\**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Snipium.Core\Snipium.Core.csproj" />
+    <ProjectReference Include="..\Snipium.Ai\Snipium.Ai.csproj" />
+    <ProjectReference Include="..\Snipium.Platform.Windows\Snipium.Platform.Windows.csproj" />
+    <ProjectReference Include="..\Snipium.Platform.MacOS\Snipium.Platform.MacOS.csproj" />
+    <ProjectReference Include="..\Snipium.Platform.Linux\Snipium.Platform.Linux.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Snipium.Tests" />
+    <InternalsVisibleTo Include="Snipium.UiCheck" />
+  </ItemGroup>
+
+</Project>

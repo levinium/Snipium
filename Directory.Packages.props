@@ -1,0 +1,43 @@
+<Project>
+  <!-- Central package management: every version is set once, here. Licences are noted because
+       Snipium is MIT and every dependency must stay compatible with that. -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- UI: MIT. -->
+    <PackageVersion Include="Avalonia" Version="12.1.4" />
+    <PackageVersion Include="Avalonia.Controls.ColorPicker" Version="12.1.4" />
+    <PackageVersion Include="Avalonia.Desktop" Version="12.1.4" />
+    <PackageVersion Include="Avalonia.Themes.Fluent" Version="12.1.4" />
+    <PackageVersion Include="Avalonia.Fonts.Inter" Version="12.1.4" />
+    <PackageVersion Include="Avalonia.Headless" Version="12.1.4" />
+    <PackageVersion Include="Avalonia.Skia" Version="12.1.4" />
+    <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageVersion Include="FluentIcons.Avalonia" Version="2.1.344" />
+
+    <!-- Installers and auto-update: MIT. Keep in step with vpk in .config/dotnet-tools.json. -->
+    <PackageVersion Include="Velopack" Version="1.2.161" />
+
+    <!-- Image processing (blur, pixelate, encode): MIT (SkiaSharp), BSD-3 (Skia). The version
+         Avalonia.Skia brings; keep them equal. -->
+    <PackageVersion Include="SkiaSharp" Version="3.119.4" />
+    <PackageVersion Include="SkiaSharp.NativeAssets.Linux" Version="3.119.4" />
+
+    <!-- Local AI: ONNX Runtime (MIT) runs the bundled models; RapidOcrNet (Apache-2.0) runs
+         PaddleOCR's models (Apache-2.0) for text recognition. -->
+    <PackageVersion Include="RapidOcrNet" Version="4.2.0" />
+    <!-- ONNX Runtime: MIT. Referenced directly by Snipium.Ai for its own models; the same version
+         RapidOcrNet 4.2.0 needs, keep them equal. -->
+    <PackageVersion Include="Microsoft.ML.OnnxRuntime" Version="1.29.0" />
+
+    <!-- Linux: D-Bus for the xdg-desktop-portal screenshot and global-shortcut portals: MIT. -->
+    <PackageVersion Include="Tmds.DBus.Protocol" Version="0.94.1" />
+
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageVersion Include="xunit.v3" Version="3.2.2" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.4" />
+  </ItemGroup>
+</Project>

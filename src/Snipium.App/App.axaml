@@ -1,0 +1,42 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Snipium.App.App"
+             Name="Snipium"
+             RequestedThemeVariant="Default">
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="ChromeBg" Color="#F6F7F9" />
+          <SolidColorBrush x:Key="ChromeLine" Color="#DEE1E6" />
+          <SolidColorBrush x:Key="DeskBg" Color="#E7E9ED" />
+          <SolidColorBrush x:Key="PanelBg" Color="#FBFBFC" />
+          <SolidColorBrush x:Key="CardBg" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="CardLine" Color="#E2E4E9" />
+          <SolidColorBrush x:Key="Subtle" Color="#646973" />
+          <SolidColorBrush x:Key="ToolHover" Color="#E6E8EC" />
+          <SolidColorBrush x:Key="ToolChecked" Color="#D6E6FB" />
+          <SolidColorBrush x:Key="ToastBg" Color="#F2FFFFFF" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="ChromeBg" Color="#1F2024" />
+          <SolidColorBrush x:Key="ChromeLine" Color="#33353B" />
+          <SolidColorBrush x:Key="DeskBg" Color="#141518" />
+          <SolidColorBrush x:Key="PanelBg" Color="#24262B" />
+          <SolidColorBrush x:Key="CardBg" Color="#2A2C32" />
+          <SolidColorBrush x:Key="CardLine" Color="#383B42" />
+          <SolidColorBrush x:Key="Subtle" Color="#A1A6B0" />
+          <SolidColorBrush x:Key="ToolHover" Color="#33363D" />
+          <SolidColorBrush x:Key="ToolChecked" Color="#203A5E" />
+          <SolidColorBrush x:Key="ToastBg" Color="#F22A2C32" />
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+    </ResourceDictionary>
+  </Application.Resources>
+
+  <Application.Styles>
+    <FluentTheme />
+    <StyleInclude Source="avares://Avalonia.Controls.ColorPicker/Themes/Fluent/Fluent.xaml" />
+    <StyleInclude Source="avares://Snipium/Styles.axaml" />
+  </Application.Styles>
+</Application>

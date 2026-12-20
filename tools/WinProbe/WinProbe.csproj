@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Throwaway hardware probe for Snipium.Platform.Windows. Not in Snipium.slnx. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Snipium.Core\Snipium.Core.csproj" />
+    <ProjectReference Include="..\..\src\Snipium.Platform.Windows\Snipium.Platform.Windows.csproj" />
+  </ItemGroup>
+</Project>
