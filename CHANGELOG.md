@@ -22,19 +22,23 @@ Numbering follows the usual three parts, `MAJOR.MINOR.PATCH`: PATCH for fixes on
 capability, MAJOR for a change that breaks an existing setup, such as settings that will not load
 or default shortcuts moving under someone who has learned them.
 
-## Unreleased
+## 0.2.0 — 21 December 2026
 
-- Selecting an area: the magnifier is now a lens on the pointer, magnifying exactly what it's
-  on, with the size and colour just under it. The
-  crosshair is a thin line that shows on light and dark screens, and tags at the screen's edges
-  give the pointer's X and Y.
-- The lens keeps up with the mouse: the system pointer is hidden while the lens is on it, and a
-  move only redraws the marks, not the whole frozen screen.
+### Selecting an area
+
+- The magnifier is now a lens on the pointer: it magnifies exactly what you're on, with the size
+  and colour just under it, and the crosshair runs through it for lining up an edge.
+- The crosshair is a thin line that shows on light and dark screens, and tags at the screen's
+  edges give the pointer's X and Y.
+- The lens stays latched to the mouse: the system pointer is hidden while the lens is on it, and
+  a move only redraws what's on top of the frozen screen.
 - **Settings > Capture > Magnifier and crosshair**, with a live preview: the magnifier on or
-  beside the pointer, round or square, its size and zoom, the crosshair across the screen or
-  short, the crosshair through the magnifier (on by default, for lining up edges), the position
-  tags, and their colour (matching the theme by default). Magnifier or
-  crosshair switched off in 0.1.0 stays off.
+  beside the pointer, round or square, its size, zoom and colour (matching the theme by default),
+  the crosshair across the screen or short, in the magnifier or not, and the position tags. A
+  magnifier or crosshair switched off in 0.1.0 stays off.
+
+### Editing
+
 - Speech bubbles no longer show a **Filled** box that did nothing; a bubble's colour is set under
   **Bubble colour**.
 
