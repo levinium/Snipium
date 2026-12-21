@@ -1,11 +1,9 @@
-using System.Diagnostics;
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
-using Avalonia.Threading;
 using Snipium.Core.Settings;
 
 namespace Snipium.App.Capture;
@@ -28,17 +26,9 @@ internal sealed class OverlayView : Panel
     private static readonly Typeface UiBold = new(FontFamily.Default, FontStyle.Normal, FontWeight.SemiBold);
     private static readonly Typeface Mono = new(new FontFamily("Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono, monospace"));
 
-    /// <summary>The lens shrinks to this while the pointer moves fast, so it hides less on the way.</summary>
-    private const double FastScale = 0.72;
-
     private readonly OverlaySession _session;
     private readonly AppSettings _settings;
     private readonly Layer _marks;
-    private readonly DispatcherTimer _settle;
-    private readonly Stopwatch _clock = Stopwatch.StartNew();
-    private Point _lastPointer;
-    private double _lastPointerMs;
-    private double _speed;
 
     public OverlayView(OverlaySession session, AppSettings settings, PixelPoint origin, double scale)
     {
@@ -56,14 +46,6 @@ internal sealed class OverlayView : Panel
         Children.Add(_marks);
         session.Changed += (_, _) => Refresh();
         ClipToBounds = true;
-        // Back to full size once the pointer has paused.
-        _settle = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(140) };
-        _settle.Tick += (_, _) =>
-        {
-            _settle.Stop();
-            _speed = 0;
-            Refresh();
-        };
     }
 
     /// <summary>This monitor's top-left in desktop pixels.</summary>
@@ -73,20 +55,6 @@ internal sealed class OverlayView : Panel
     public Point ToLocal(int x, int y) => new((x - Origin.X) / Scale, (y - Origin.Y) / Scale);
     public Rect ToLocal(Snipium.Core.Imaging.PixelRect r) => new(ToLocal(r.X, r.Y), new Size(r.Width / Scale, r.Height / Scale));
     public (int X, int Y) ToDesktop(Point p) => ((int)Math.Floor(Origin.X + p.X * Scale), (int)Math.Floor(Origin.Y + p.Y * Scale));
-
-    /// <summary>Called for real pointer moves (not arrow keys), so a fast sweep can shrink the lens.</summary>
-    public void NotePointerMove(Point local)
-    {
-        var now = _clock.Elapsed.TotalMilliseconds;
-        var dt = Math.Max(1, now - _lastPointerMs);
-        var distance = Point.Distance(local, _lastPointer);
-        // Pixels per millisecond, smoothed so one jumpy event doesn't flick the size.
-        _speed = _speed * 0.6 + distance / dt * 0.4;
-        _lastPointer = local;
-        _lastPointerMs = now;
-        _settle.Stop();
-        _settle.Start();
-    }
 
     /// <summary>The colours of the ring, crosshair and labels for the chosen style.</summary>
     private readonly record struct Scheme(Color Ring, Color Outline, IBrush Panel, IBrush Text, IBrush Subtle, IBrush Accent);
@@ -161,7 +129,6 @@ internal sealed class OverlayView : Panel
         var cursor = ToLocal(_session.CursorX, _session.CursorY);
         var center = new Point(Math.Floor(cursor.X) + 0.5, Math.Floor(cursor.Y) + 0.5);
         var diameter = Diameter();
-        if (_speed > 1.2) diameter *= FastScale;
         // The crosshair stops at the lens's edge, or leaves a small gap round the pointer.
         var gap = onThisScreen && magnifier == MagnifierStyle.Lens ? diameter / 2 + 3 : 5;
         DrawCrosshair(ctx, scheme, bounds, center, gap);

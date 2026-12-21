@@ -43,7 +43,6 @@ internal sealed class OverlayWindow : Window
         _view.PointerMoved += (_, e) =>
         {
             var p = e.GetPosition(_view);
-            _view.NotePointerMove(p);
             Move(p);
         };
         _view.PointerPressed += OnPressed;

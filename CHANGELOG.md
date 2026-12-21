@@ -25,7 +25,7 @@ or default shortcuts moving under someone who has learned them.
 ## Unreleased
 
 - Selecting an area: the magnifier is now a lens on the pointer, magnifying exactly what it's
-  on, with the size and colour just under it. It shrinks while the pointer moves fast. The
+  on, with the size and colour just under it. The
   crosshair is a thin line that shows on light and dark screens, and tags at the screen's edges
   give the pointer's X and Y.
 - The lens keeps up with the mouse: the system pointer is hidden while the lens is on it, and a

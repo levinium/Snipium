@@ -49,7 +49,6 @@ internal sealed class OverlayPreview : Border, IDisposable
         PointerMoved += (_, e) =>
         {
             var p = e.GetPosition(_view);
-            _view.NotePointerMove(p);
             var (x, y) = _view.ToDesktop(p);
             _session.MoveCursor(Math.Clamp(x, 0, PreviewWidth - 1), Math.Clamp(y, 0, PreviewHeight - 1));
         };
