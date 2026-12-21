@@ -16,16 +16,11 @@ only thing Snipium ever asks the internet is whether a newer version exists.
 [![CI](https://github.com/levinium/Snipium/actions/workflows/ci.yml/badge.svg)](https://github.com/levinium/Snipium/actions/workflows/ci.yml)
 [![Sponsor](https://img.shields.io/badge/sponsor-%E2%99%A5-0F7F8C)](https://github.com/sponsors/levinium)
 
-<table>
-<tr>
-<td width="50%"><img src="docs/screenshots/select.png" alt="Dragging a box over a checkout page, with its size above it and the magnifier at the corner"></td>
-<td width="50%"><img src="docs/screenshots/editor.png" alt="The same capture in Snipium's editor, with numbered steps, a speech bubble, a box round the button and the card number pixelated"></td>
-</tr>
-<tr>
-<td align="center"><b>Press Print Screen and drag.</b></td>
-<td align="center"><b>Mark it up, then save or paste it.</b></td>
-</tr>
-</table>
+<p align="center"><b>Press Print Screen and drag…</b><br>
+<img src="docs/screenshots/select.png" alt="Dragging a box over a blog post, with its size at the corner and the magnifier beside the pointer"></p>
+
+<p align="center"><b>…then point things out, and paste it anywhere.</b><br>
+<img src="docs/screenshots/editor.png" alt="The same blog post in Snipium's editor, with a red box round a sentence, a speech bubble asking about it, and a red arrow and label pointing at a bar in a chart"></p>
 
 ## Download
 

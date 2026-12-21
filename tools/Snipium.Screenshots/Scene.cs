@@ -56,6 +56,29 @@ internal static class Desktop
         return canvas;
     }
 
+    /// <summary>Just wallpaper and one window, sized to fit tightly round it.</summary>
+    public static Control Small(Control page, string title, PixelRect app, int width, int height)
+    {
+        var canvas = new Canvas
+        {
+            Width = width,
+            Height = height,
+            Background = new LinearGradientBrush
+            {
+                StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
+                EndPoint = new RelativePoint(1, 1, RelativeUnit.Relative),
+                GradientStops =
+                {
+                    new GradientStop(Color.Parse("#061E26"), 0),
+                    new GradientStop(Color.Parse("#0B4F59"), 0.6),
+                    new GradientStop(Color.Parse("#2E7F78"), 1),
+                },
+            },
+        };
+        canvas.Children.Add(Place(Window(title, page, app.Width, app.Height), app.X, app.Y));
+        return canvas;
+    }
+
     private static Control Dot(string colour) => new Border { Width = 30, Height = 30, CornerRadius = new CornerRadius(8), Background = new SolidColorBrush(Color.Parse(colour)) };
 
     private static T Place<T>(T c, double x, double y) where T : Control
@@ -231,4 +254,78 @@ internal sealed class BookingPage : Border
         d.Children.Add(new TextBlock { Text = what, Foreground = bold ? Ink : Muted, FontSize = bold ? 17 : 14, FontWeight = bold ? FontWeight.Bold : FontWeight.Normal });
         return d;
     }
+}
+
+/// <summary>A made-up blog post: a headline, a few paragraphs and a chart, the kind of page
+/// people mark up to point a colleague at something.</summary>
+internal sealed class ArticlePage : Border
+{
+    private static readonly IBrush Ink = new SolidColorBrush(Color.Parse("#F3F4F6"));
+    private static readonly IBrush Body = new SolidColorBrush(Color.Parse("#B8BEC6"));
+    private static readonly IBrush Muted = new SolidColorBrush(Color.Parse("#8A9099"));
+    private static readonly IBrush Accent = new SolidColorBrush(Color.Parse("#2DD4BF"));
+
+    public Dictionary<string, Control> Spots { get; } = [];
+
+    public ArticlePage()
+    {
+        Background = new SolidColorBrush(Color.Parse("#202328"));
+        var root = new StackPanel { Margin = new Thickness(36, 28, 36, 24), Spacing = 6 };
+        root.Children.Add(new TextBlock { Text = "FIELD NOTES  ·  4 MIN READ", FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = Accent, LetterSpacing = 1 });
+        root.Children.Add(new TextBlock { Text = "We stopped writing bug reports.\nWe send screenshots now.", FontSize = 30, FontWeight = FontWeight.Bold, Foreground = Ink, LineHeight = 38, Margin = new Thickness(0, 4, 0, 0) });
+        root.Children.Add(new TextBlock { Text = "Alex Rivera  ·  12 May 2027", FontSize = 13, Foreground = Muted, Margin = new Thickness(0, 2, 0, 14) });
+
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,28,300") };
+        var text = new StackPanel { Spacing = 12 };
+        text.Children.Add(Para("A paragraph of \"steps to reproduce\" took ten minutes to write and two to misread. A picture with an arrow on it takes ten seconds."));
+        text.Children.Add(Para("Nobody asks which button any more. It has a red box round it."));
+        var key = Para("Half our bugs now get fixed the same day they're reported.");
+        key.Foreground = Ink;
+        key.FontWeight = FontWeight.SemiBold;
+        Spots["key"] = key;
+        text.Children.Add(key);
+        grid.Children.Add(text);
+
+        var chart = new Border
+        {
+            CornerRadius = new CornerRadius(10),
+            Background = new SolidColorBrush(Color.Parse("#272B31")),
+            Padding = new Thickness(18, 14, 18, 12),
+            VerticalAlignment = VerticalAlignment.Top,
+        };
+        var c = new StackPanel { Spacing = 10 };
+        c.Children.Add(new TextBlock { Text = "Bugs fixed per week", FontSize = 13, FontWeight = FontWeight.SemiBold, Foreground = Ink });
+        var bars = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*,*,*,*"), Height = 130 };
+        var labels = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*,*,*,*") };
+        string[] months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun"];
+        double[] heights = [52, 58, 55, 74, 92, 124];
+        for (var i = 0; i < 6; i++)
+        {
+            var bar = new Border
+            {
+                Width = 26,
+                Height = heights[i],
+                CornerRadius = new CornerRadius(4, 4, 0, 0),
+                VerticalAlignment = VerticalAlignment.Bottom,
+                Background = i == 5 ? Accent : new SolidColorBrush(Color.Parse("#4B5563")),
+            };
+            Grid.SetColumn(bar, i);
+            bars.Children.Add(bar);
+            var label = new TextBlock { Text = months[i], FontSize = 11, Foreground = Muted, HorizontalAlignment = HorizontalAlignment.Center };
+            Grid.SetColumn(label, i);
+            labels.Children.Add(label);
+            if (i == 5) Spots["bar"] = bar;
+        }
+        c.Children.Add(bars);
+        c.Children.Add(labels);
+        chart.Child = c;
+        Spots["chart"] = chart;
+        Grid.SetColumn(chart, 2);
+        grid.Children.Add(chart);
+        root.Children.Add(grid);
+        Child = root;
+    }
+
+    private static TextBlock Para(string text) =>
+        new() { Text = text, FontSize = 15, LineHeight = 23, TextWrapping = TextWrapping.Wrap, Foreground = Body };
 }

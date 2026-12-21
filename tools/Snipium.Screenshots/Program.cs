@@ -85,6 +85,76 @@ app.Host = host;
 // Dark by default; one shot shows the light theme.
 app.RequestedThemeVariant = ThemeVariant.Dark;
 
+// ---- The README's opening pair: dragging out an article, then the same article marked up ----
+{
+    const int PageW = 780, PageH = 470, Bar = 36;
+    // Wallpaper round the window, with room on the right for the magnifier.
+    const int Left = 36, Top = 32, Right = 250, Bottom = 32;
+    var deskW = Left + PageW + Right;
+    var deskH = Top + Bar + PageH + Bottom;
+    var winRect = new PixelRect(Left, Top, PageW, Bar + PageH);
+    var pageRect = new PixelRect(Left, Top + Bar, PageW, PageH);
+    var article = new ArticlePage();
+    var deskWin = new Window { Width = deskW, Height = deskH, Content = Desktop.Small(article, "Field notes — Snipium blog", winRect, deskW, deskH) };
+    deskWin.Show();
+    var smallDesk = Frame(deskWin);
+    Rect Spot(string name)
+    {
+        var c = article.Spots[name];
+        return new Rect(c.TranslatePoint(new Point(0, 0), deskWin)!.Value - new Point(pageRect.X, pageRect.Y), c.Bounds.Size);
+    }
+    var key = Spot("key");
+    var bar = Spot("bar");
+    var chart = Spot("chart");
+    deskWin.Close();
+    var articleShot = smallDesk.Crop(pageRect);
+
+    var snap = new DesktopSnapshot(smallDesk, new PixelRect(0, 0, deskW, deskH),
+        [new ScreenInfo("Display 1", new PixelRect(0, 0, deskW, deskH), new PixelRect(0, 0, deskW, deskH), 1, true)]);
+    using (var session = new OverlaySession(snap, [new(2, "Field notes", "browser", winRect)], OverlayPurpose.Image))
+    {
+        var view = new OverlayView(session, host.Settings, new PixelPoint(0, 0), 1);
+        var win = new Window { Width = deskW, Height = deskH, Content = view };
+        win.Show();
+        session.MoveCursor(pageRect.X, pageRect.Y);
+        session.BeginDrag();
+        session.MoveCursor(pageRect.Right - 1, pageRect.Bottom - 1);
+        Shot("select", win);
+        session.EndDrag();
+        win.Close();
+    }
+
+    // The editor just big enough for the picture at 100%.
+    var heroEditor = host.OpenEditor(articleShot);
+    heroEditor.Width = 45 + PageW + 100 + 263;
+    heroEditor.Height = 46 + PageH + 80 + 28;
+    Pump(600);
+    var heroDoc = Field<EditorDocument>(heroEditor, "_doc");
+    var heroCanvas = Field<EditorCanvas>(heroEditor, "_canvas");
+    heroCanvas.Fit();
+    var heroRed = Color.Parse("#EF4444");
+    var heroBlue = Color.Parse("#3B82F6");
+    heroDoc.Add(new RectAnnotation { Kind = RectKind.Rectangle, A = new Point(key.X - 8, key.Y - 6), B = new Point(key.Right + 8, key.Bottom + 6), Color = heroRed, StrokeWidth = 3, CornerRadius = 8 });
+    heroDoc.Add(new CalloutAnnotation
+    {
+        A = new Point(key.X + 70, key.Bottom + 34),
+        B = new Point(key.X + 300, key.Bottom + 80),
+        Tail = new Point(key.X + 110, key.Bottom + 8),
+        Text = "Can we do this too?",
+        FontSize = 17,
+        Color = heroBlue,
+        FillColor = heroBlue,
+        StrokeWidth = 3,
+    });
+    heroDoc.Add(new LineAnnotation { Kind = LineKind.Arrow, Start = new Point(bar.X - 20, chart.Bottom + 34), End = new Point(bar.X + 2, bar.Y + 10), Color = heroRed, StrokeWidth = 5 });
+    heroDoc.Add(new TextAnnotation { Position = new Point(bar.X - 246, chart.Bottom + 22), Text = "Doubled since January", FontSize = 18, Color = heroRed, Background = TextBackground.Box });
+    heroDoc.NotifyChanged();
+    Call(heroEditor, "SetTool", EditorTool.Select);
+    heroCanvas.Select(null);
+    Shot("editor", heroEditor);
+    heroEditor.Close();
+}
+
 // ---- The made-up desktop ----
 const int DeskW = 1600, DeskH = 900;
 var appRect = new PixelRect(220, 130, 1000, 540);
@@ -105,24 +175,7 @@ var spots = page.Spots.ToDictionary(kv => kv.Key, kv => PageRect(kv.Value));
 desktopWindow.Close();
 var capture = desktop.Crop(shotRect);
 
-// ---- Selecting an area ----
-var snapshot = new DesktopSnapshot(desktop, new PixelRect(0, 0, DeskW, DeskH),
-    [new ScreenInfo("Display 1", new PixelRect(0, 0, DeskW, DeskH), new PixelRect(0, 0, DeskW, DeskH - 48), 1, true)]);
 var windows = new List<WindowInfo> { new(1, "Northwind Travel — Checkout", "travel", appRect) };
-using (var session = new OverlaySession(snapshot, windows, OverlayPurpose.Image))
-{
-    var view = new OverlayView(session, host.Settings, new PixelPoint(0, 0), 1);
-    var win = new Window { Width = DeskW, Height = DeskH, Content = view };
-    win.Show();
-    // Dragging out the page under the title bar: the picture the editor shot then marks up.
-    // The pointer sits on the page's corner, so the magnifier shows the edge being hit.
-    session.MoveCursor(shotRect.X, shotRect.Y);
-    session.BeginDrag();
-    session.MoveCursor(shotRect.Right - 1, shotRect.Bottom - 1);
-    Shot("select", win);
-    session.EndDrag();
-    win.Close();
-}
 
 // ---- The preview in the corner ----
 {
@@ -169,7 +222,6 @@ doc.Add(new CalloutAnnotation
 doc.NotifyChanged();
 Call(editor, "SetTool", EditorTool.Select);
 canvas.Select(null);
-Shot("editor", editor);
 
 // The full colour picker on the box round the button.
 var arrow = doc.Annotations.OfType<RectAnnotation>().First(r => r.Kind == RectKind.Rectangle);
