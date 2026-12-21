@@ -16,8 +16,7 @@ only thing Snipium ever asks the internet is whether a newer version exists.
 [![CI](https://github.com/levinium/Snipium/actions/workflows/ci.yml/badge.svg)](https://github.com/levinium/Snipium/actions/workflows/ci.yml)
 [![Sponsor](https://img.shields.io/badge/sponsor-%E2%99%A5-0F7F8C)](https://github.com/sponsors/levinium)
 
-<!-- TODO: screenshot of a capture in the editor, with arrows, a numbered step and a blurred face:
-     docs/screenshots/editor.png -->
+![A booking page in Snipium's editor, with numbered steps, a speech bubble, a highlighted total, a box and an arrow on the button, and the card number pixelated](docs/screenshots/editor.png)
 
 ## Download
 
@@ -48,8 +47,8 @@ any other app.
 
 Snipium takes over the **Print Screen** key. Windows 11 normally opens its own Snipping Tool on
 that key, so Snipium switches that shortcut off (the same switch as **Settings > Accessibility >
-Keyboard > Use the Print screen key to open screen capture**). Turn **Take over Print Screen**
-off in Snipium's Settings to give the key back.
+Keyboard > Use the Print screen key to open screen capture**). Turn **Use Print Screen for
+Snipium** off in Snipium's Settings to give the key back.
 
 The installer is not code-signed yet, so Windows may say it protected your PC. Choose
 **More info**, then **Run anyway**.
@@ -137,7 +136,7 @@ position, the size of the box so far and the colour under the pointer, so an edg
 exactly. Hover a window and it lights up: click to take just that window. Arrow keys nudge the
 box a pixel at a time; **Esc** cancels.
 
-<!-- TODO: screenshot of the selection overlay with the magnifier: docs/screenshots/select.png -->
+![Dragging a box over part of a page, with the size above it and the magnifier showing the pixels and colour under the pointer](docs/screenshots/select.png)
 
 | Capture | Windows and Linux | Mac |
 | --- | --- | --- |
@@ -153,33 +152,50 @@ shortcut can be changed or cleared in Settings, and every capture is also in the
 
 ### Then save, copy, edit or pin
 
+<img src="docs/screenshots/preview.png" width="520" align="right" alt="The preview in the corner of the screen, with Save to Downloads, Copied, Edit, Pin to screen and Copy text">
+
 A small preview appears in the corner. **Save** puts the picture in your Downloads folder (or a
-folder you choose, named the way you choose), **Copy** puts it on the clipboard, **Edit** opens
-the editor, and **Pin** keeps it on screen. Or have every capture copied, saved or opened in the
-editor straight away. Snipium also copies each capture to the clipboard by default, so pasting
-works whatever you pick.
+folder you choose, named the way you choose), **Edit** opens the editor, and **Pin** keeps it on
+screen. Snipium copies each capture to the clipboard straight away, so it's ready to paste
+whatever you pick; the preview says **Copied** to show it. Or have every capture saved or opened
+in the editor without asking.
+
+A short camera shutter (a real Nikon F4, recorded) tells you the picture was taken. Switch it off
+in Settings if you'd rather work in silence.
 
 **Capture text** reads the words in the area you drag and puts them on the clipboard as text: an
 error message, a line from a video, a table in a picture.
+<br clear="right">
 
 ### Mark it up
-
-<!-- TODO: screenshot of the editor's toolbar and a marked-up capture: docs/screenshots/markup.png -->
 
 | Tool | What it does |
 | --- | --- |
 | **Arrow**, **Line** | Straight, with a choice of heads, colour and thickness |
-| **Box**, **Ellipse** | Outlined or filled |
-| **Pen**, **Highlighter** | Freehand, the highlighter see-through like the real thing |
-| **Text**, **Callout** | Words on the picture, or in a speech bubble pointing at something |
-| **Step** | Numbered circles, 1, 2, 3, for walking someone through a screen |
-| **Blur**, **Pixelate**, **Redact** | Hide part of the picture softly, in blocks, or under a solid box |
-| **Crop**, **Resize** | Trim to what matters, or scale the whole picture |
-| **Border**, **Shadow** | A frame and a drop shadow, for pasting into documents |
+| **Box**, **Circle** | Outlined or filled, with rounded corners if you like |
+| **Pen**, **Highlighter**, **Highlight box** | Freehand, or a see-through marker like the real thing |
+| **Text**, **Speech bubble** | Words on the picture, or in a bubble pointing at something |
+| **Numbered step** | Circles that count 1, 2, 3 by themselves, for walking someone through a screen |
+| **Pixelate**, **Blur**, **Black out** | Hide part of the picture in blocks, softly, or under a solid box |
+| **Spotlight**, **Magnifier** | Darken everything but one part, or show a detail bigger |
+| **Crop**, **Resize**, **Rotate** | Trim to what matters, scale it, turn it or flip it |
+| **Frame** | A shadow, rounded corners, a border or padding, for pasting into documents |
 
 Everything you add stays editable until you save: click it to move it, recolour it or delete it.
-Undo and redo go back as far as the capture. Blur, pixelate and redact are burned into the pixels
-when you save or copy, so what was under them is gone from the file, not just covered.
+Undo and redo go back as far as the capture. Blur, pixelate and black out are burned into the
+pixels when you save or copy, so what was under them is gone from the file, not just covered.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/color-picker.png" alt="The colour picker open beside the editor's colour swatches, with a saturation square, hue and opacity strips, and HSB, RGB and hex fields"></td>
+<td width="50%"><img src="docs/screenshots/dark.png" alt="The editor in the dark theme with a speech bubble selected"></td>
+</tr>
+<tr>
+<td>Pick any colour the way you would in a design tool: drag in the square, type a hex code or
+the RGB values, set the opacity, or take one from the picture with the eyedropper.</td>
+<td>Light and dark, following your system or your choice.</td>
+</tr>
+</table>
 
 ### AI that stays on your computer
 
@@ -187,7 +203,7 @@ when you save or copy, so what was under them is gone from the file, not just co
 | --- | --- |
 | **Erase** | Paint over something (a stray window, a notification, a person) and it is filled in from what's around it |
 | **Blur faces** | Finds every face and blurs it, or does so for every capture if you like |
-| **Redact text** | Reads the picture and covers email addresses, phone numbers, card numbers, IP addresses and keys or tokens |
+| **Hide personal info** | Reads the picture and blacks out email addresses, phone numbers, card numbers, IP addresses and keys, tokens or passwords; you pick which |
 | **Remove background** | Keeps the subject and makes the rest transparent |
 | **Copy text** | Reads all the words in the picture onto the clipboard |
 
@@ -198,17 +214,33 @@ They run on your own processor with open models that come inside the download
 [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) for text). Nothing leaves your computer:
 there is no account and no server to send a picture to, and they work with the network unplugged.
 
+![Hide personal info has blacked out the phone number and email address on a booking page, with its list of what to look for open](docs/screenshots/hide-personal-info.png)
+
+Text recognition can miss things, so look over the picture before you share it. Pixelate is
+there for anything it didn't catch.
+
 ### And the rest
 
 - **Open** a picture from the clipboard, a file, or the **History** of recent captures, and edit
   it like a capture.
 - **Pin** a capture to the screen: it floats above other windows and can be dragged anywhere,
   handy for copying from one window into another.
-- **Colour picker**: pick a pixel anywhere on screen and copy its colour.
+- **Screen colour**: while dragging out a capture, press **C** to copy the colour under the
+  pointer as a hex code instead.
 - **History** keeps your recent captures (100 by default, or none at all) to reopen, copy or save
   later.
 - **Light and dark themes** follow your system, or pick one.
-- **Starts with your computer**, quietly in the tray, unless you turn that off.
+- **Starts with your computer**, quietly in the tray, unless you turn that off. Every capture is
+  in the tray menu too.
+- **Settings** for every shortcut, where captures are saved and how they're named, what happens
+  after a capture, and which AI tools run by themselves.
+
+<table>
+<tr>
+<td width="62%"><img src="docs/screenshots/settings.png" alt="Snipium's Settings on the Shortcuts page, with a key for each kind of capture"></td>
+<td width="38%"><img src="docs/screenshots/tray-menu.png" alt="The tray menu with each kind of capture and its shortcut, Open image, Recent captures, Settings and Quit"></td>
+</tr>
+</table>
 
 ## Building from source
 
@@ -235,12 +267,16 @@ src/Snipium.Platform.MacOS/    capture, hotkeys and permissions on macOS
 src/Snipium.Platform.Linux/    capture and hotkeys on X11 and Wayland (portals)
 src/Snipium.App/               the Avalonia tray, overlay, preview, editor and settings
 tests/Snipium.Tests/           the tests; they run on Windows, macOS and Linux
+tools/Snipium.UiCheck/         drives the real windows headlessly and checks what they show
+tools/Snipium.Screenshots/     draws this page's screenshots, over a made-up desktop
 tools/icon/                    draws the icons
 ```
 
 ### How releases are checked
 
-Every push builds and tests on Windows, macOS and Linux. Every package, on all six platforms, then
+Every push builds and tests on Windows, macOS and Linux. Before a release, the UI check opens
+the real tray menu, overlay, preview, editor and settings windows headlessly, clicks through them
+and checks what they show. Every package, on all six platforms, then
 runs its own self-check from the finished installer before it is published: it loads the AI
 models and runs text recognition and face detection on a picture it draws itself.
 

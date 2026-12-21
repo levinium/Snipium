@@ -22,7 +22,7 @@ Numbering follows the usual three parts, `MAJOR.MINOR.PATCH`: PATCH for fixes on
 capability, MAJOR for a change that breaks an existing setup, such as settings that will not load
 or default shortcuts moving under someone who has learned them.
 
-## Unreleased — 0.1.0
+## 0.1.0 — 20 December 2026
 
 The first release.
 
@@ -46,12 +46,15 @@ The first release.
 - Arrows, lines, boxes, ellipses, pen, highlighter, text, speech-bubble callouts and numbered
   steps, all editable until saved.
 - Blur, pixelate and solid redaction, burned into the saved picture.
-- Crop, resize, borders and shadows; undo and redo.
+- Spotlight, magnifier and highlight box.
+- A full colour picker (saturation square, hue and opacity, HSB, RGB and hex) beside the swatches,
+  plus an eyedropper for colours in the picture.
+- Crop, resize, rotate, and a frame (shadow, rounded corners, border, padding); undo and redo.
 
 ### On-device AI
 
-- Object eraser, face blur, sensitive-text redaction (emails, phone numbers, card numbers, IP
-  addresses, keys and tokens), background removal and text recognition, all running locally with
+- Object eraser, face blur, **Hide personal info** (emails, phone numbers, card numbers, IP
+  addresses, keys, tokens and passwords; pick which), background removal and text recognition, all running locally with
   models that come inside the download.
 
 ### Everything else

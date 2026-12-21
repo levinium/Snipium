@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Draws the README's screenshots from the real windows, headlessly, over a made-up desktop.
+       A development tool, not shipped. Usage: Snipium.Screenshots <output folder> -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Headless" />
+    <PackageReference Include="Avalonia.Skia" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Snipium.App\Snipium.App.csproj" />
+  </ItemGroup>
+</Project>

@@ -41,6 +41,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Snipium.Tests" />
     <InternalsVisibleTo Include="Snipium.UiCheck" />
+    <InternalsVisibleTo Include="Snipium.Screenshots" />
   </ItemGroup>
 
 </Project>

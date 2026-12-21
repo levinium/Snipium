@@ -9,6 +9,7 @@
   </Folder>
   <Folder Name="/tools/">
     <Project Path="tools/Snipium.UiCheck/Snipium.UiCheck.csproj" />
+    <Project Path="tools/Snipium.Screenshots/Snipium.Screenshots.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Snipium.Tests/Snipium.Tests.csproj" />

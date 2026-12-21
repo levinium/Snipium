@@ -497,7 +497,7 @@ internal sealed class SettingsWindow : Window
         {
             var value = _s.Hotkeys.GetValueOrDefault(action, "");
             var standard = defaults.GetValueOrDefault(action, "");
-            var box = new HotkeyBox(value, suspend => _host.Platform.Hotkeys.Suspended = suspend) { Width = ControlWidth - 2 * 36 };
+            var box = new HotkeyBox(value, suspend => _host.Platform.Hotkeys.Suspended = suspend) { Width = 240 }; // room for "Ctrl + Shift + PrintScreen"
             ToolTip.SetTip(box, "Click, then press the keys. Esc stops listening.");
             box.Changed += (_, v) => SetHotkey(action, v);
             // Small buttons beside each keycap; a button that doesn't apply stays as an empty
