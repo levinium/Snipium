@@ -19,9 +19,9 @@ internal static class Desktop
                 EndPoint = new RelativePoint(1, 1, RelativeUnit.Relative),
                 GradientStops =
                 {
-                    new GradientStop(Color.Parse("#0B3B4A"), 0),
-                    new GradientStop(Color.Parse("#0F7F8C"), 0.55),
-                    new GradientStop(Color.Parse("#7BC6B8"), 1),
+                    new GradientStop(Color.Parse("#061E26"), 0),
+                    new GradientStop(Color.Parse("#0B4F59"), 0.55),
+                    new GradientStop(Color.Parse("#2E7F78"), 1),
                 },
             },
         };
@@ -68,17 +68,17 @@ internal static class Desktop
     /// <summary>A plain window: title bar with the usual three buttons, white body.</summary>
     private static Control Window(string title, Control body, double width, double height)
     {
-        var bar = new DockPanel { Height = 36, Background = new SolidColorBrush(Color.Parse("#F3F4F6")) };
+        var bar = new DockPanel { Height = 36, Background = new SolidColorBrush(Color.Parse("#2B2D31")) };
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 22, Margin = new Thickness(0, 0, 16, 0), VerticalAlignment = VerticalAlignment.Center };
         foreach (var glyph in new[] { "—", "☐", "✕" })
         {
-            buttons.Children.Add(new TextBlock { Text = glyph, FontSize = 12, Foreground = new SolidColorBrush(Color.Parse("#4B5563")) });
+            buttons.Children.Add(new TextBlock { Text = glyph, FontSize = 12, Foreground = new SolidColorBrush(Color.Parse("#A1A1AA")) });
         }
         DockPanel.SetDock(buttons, Dock.Right);
         bar.Children.Add(buttons);
-        bar.Children.Add(new TextBlock { Text = title, FontSize = 13, Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Foreground = new SolidColorBrush(Color.Parse("#111827")) });
+        bar.Children.Add(new TextBlock { Text = title, FontSize = 13, Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Foreground = new SolidColorBrush(Color.Parse("#E5E7EB")) });
 
-        var dock = new DockPanel { Background = Brushes.White };
+        var dock = new DockPanel { Background = new SolidColorBrush(Color.Parse("#1B1D21")) };
         DockPanel.SetDock(bar, Dock.Top);
         dock.Children.Add(bar);
         dock.Children.Add(body);
@@ -89,7 +89,7 @@ internal static class Desktop
             CornerRadius = new CornerRadius(8),
             ClipToBounds = true,
             BorderThickness = new Thickness(1),
-            BorderBrush = new SolidColorBrush(Color.FromArgb(0x40, 0, 0, 0)),
+            BorderBrush = new SolidColorBrush(Color.FromArgb(0x30, 255, 255, 255)),
             BoxShadow = BoxShadows.Parse("0 12 40 0 #55000000"),
             Child = dock,
         };
@@ -103,8 +103,8 @@ internal static class Desktop
             var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
             row.Children.Add(new Border { Width = 30, Height = 30, CornerRadius = new CornerRadius(15), Background = new SolidColorBrush(Color.Parse(colour)), VerticalAlignment = VerticalAlignment.Top });
             var words = new StackPanel { Spacing = 2, Width = 290 };
-            words.Children.Add(new TextBlock { Text = who, FontWeight = FontWeight.SemiBold, FontSize = 13, Foreground = new SolidColorBrush(Color.Parse("#111827")) });
-            words.Children.Add(new TextBlock { Text = text, FontSize = 13, TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Color.Parse("#374151")) });
+            words.Children.Add(new TextBlock { Text = who, FontWeight = FontWeight.SemiBold, FontSize = 13, Foreground = new SolidColorBrush(Color.Parse("#F3F4F6")) });
+            words.Children.Add(new TextBlock { Text = text, FontSize = 13, TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Color.Parse("#C4C7CC")) });
             row.Children.Add(words);
             stack.Children.Add(row);
         }
@@ -118,17 +118,17 @@ internal static class Desktop
 /// <summary>A made-up travel checkout page, with made-up personal details to hide.</summary>
 internal sealed class BookingPage : Border
 {
-    private static readonly IBrush Ink = new SolidColorBrush(Color.Parse("#111827"));
-    private static readonly IBrush Muted = new SolidColorBrush(Color.Parse("#6B7280"));
-    private static readonly IBrush Line = new SolidColorBrush(Color.Parse("#E5E7EB"));
-    private static readonly IBrush Brand = new SolidColorBrush(Color.Parse("#2563EB"));
+    private static readonly IBrush Ink = new SolidColorBrush(Color.Parse("#F3F4F6"));
+    private static readonly IBrush Muted = new SolidColorBrush(Color.Parse("#9CA3AF"));
+    private static readonly IBrush Line = new SolidColorBrush(Color.Parse("#34373D"));
+    private static readonly IBrush Brand = new SolidColorBrush(Color.Parse("#3B82F6"));
 
     /// <summary>The parts the markup points at.</summary>
     public Dictionary<string, Control> Spots { get; } = [];
 
     public BookingPage()
     {
-        Background = Brushes.White;
+        Background = new SolidColorBrush(Color.Parse("#1B1D21"));
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,330"), Margin = new Thickness(40, 26, 32, 24) };
 
         var form = new StackPanel { Spacing = 10, Margin = new Thickness(0, 0, 36, 0) };
@@ -209,7 +209,8 @@ internal sealed class BookingPage : Border
             Height = 40,
             CornerRadius = new CornerRadius(8),
             BorderThickness = new Thickness(1),
-            BorderBrush = new SolidColorBrush(Color.Parse("#D1D5DB")),
+            BorderBrush = new SolidColorBrush(Color.Parse("#3F434A")),
+            Background = new SolidColorBrush(Color.Parse("#25282D")),
             Padding = new Thickness(12, 0),
             Child = new TextBlock { Text = value, FontSize = 15, Foreground = Ink, VerticalAlignment = VerticalAlignment.Center },
         };
