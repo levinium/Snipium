@@ -59,6 +59,10 @@ internal abstract class Annotation
     protected static double Distance(Point a, Point b) => Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y));
 
     /// <summary>Best text colour on a fill: black or white, whichever contrasts more.</summary>
+    /// <summary>Math.Clamp that copes with a range turned inside out (a shape too small for its
+    /// margins) by taking the middle, where Math.Clamp would throw.</summary>
+    internal static double ClampSafe(double v, double min, double max) => max < min ? (min + max) / 2 : Math.Clamp(v, min, max);
+
     internal static Color Contrast(Color c) => (0.299 * c.R + 0.587 * c.G + 0.114 * c.B) > 150 ? Colors.Black : Colors.White;
 }
 
@@ -524,14 +528,14 @@ internal sealed class CalloutAnnotation : Annotation
         if (Math.Abs(d.X) / Math.Max(1, r.Width) > Math.Abs(d.Y) / Math.Max(1, r.Height))
         {
             var x = d.X > 0 ? r.Right - 1 : r.Left + 1;
-            var y = Math.Clamp(c.Y + d.Y * 0.3, r.Top + radius + baseWidth / 2, r.Bottom - radius - baseWidth / 2);
+            var y = ClampSafe(c.Y + d.Y * 0.3, r.Top + radius + baseWidth / 2, r.Bottom - radius - baseWidth / 2);
             p1 = new Point(x, y - baseWidth / 2);
             p2 = new Point(x, y + baseWidth / 2);
         }
         else
         {
             var y = d.Y > 0 ? r.Bottom - 1 : r.Top + 1;
-            var x = Math.Clamp(c.X + d.X * 0.3, r.Left + radius + baseWidth / 2, r.Right - radius - baseWidth / 2);
+            var x = ClampSafe(c.X + d.X * 0.3, r.Left + radius + baseWidth / 2, r.Right - radius - baseWidth / 2);
             p1 = new Point(x - baseWidth / 2, y);
             p2 = new Point(x + baseWidth / 2, y);
         }
