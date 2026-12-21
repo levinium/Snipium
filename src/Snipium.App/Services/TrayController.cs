@@ -46,6 +46,16 @@ internal sealed class TrayController : IDisposable
             _icon.Clicked += (_, _) => _host.Capture(CaptureAction.Region);
             TrayIcon.SetIcons(Application.Current!, [_icon]);
 
+            // The menu shows each icon in an Image we don't create: when one of ours loads,
+            // have it scale down smoothly instead of skipping pixels.
+            Control.LoadedEvent.AddClassHandler<Image>((image, _) =>
+            {
+                if (image.Source is Bitmap b && _menuIcons.ContainsValue(b))
+                {
+                    RenderOptions.SetBitmapInterpolationMode(image, BitmapInterpolationMode.HighQuality);
+                }
+            });
+
             // The menu's icons are drawn in the theme's text colour: redraw when it changes.
             Application.Current!.ActualThemeVariantChanged += (_, _) => Refresh();
             return true;
@@ -81,13 +91,13 @@ internal sealed class TrayController : IDisposable
 
         var menu = new NativeMenu
         {
-            Item("Capture area", Symbol.Screenshot, () => _host.Capture(CaptureAction.Region), CaptureAction.Region),
+            Item("Capture area", Symbol.SelectObject, () => _host.Capture(CaptureAction.Region), CaptureAction.Region),
             Item("Capture window", Symbol.Window, () => _host.Capture(CaptureAction.Window), CaptureAction.Window),
-            Item("Capture full screen", Symbol.Desktop, () => _host.Capture(CaptureAction.FullScreen), CaptureAction.FullScreen),
-            Item("Capture this monitor", Symbol.TabDesktop, () => _host.Capture(CaptureAction.ActiveMonitor), CaptureAction.ActiveMonitor),
-            Item("Capture last area again", Symbol.ArrowRepeatAll, () => _host.Capture(CaptureAction.LastRegion), CaptureAction.LastRegion),
-            Item($"Capture after {_host.Settings.DelaySeconds} seconds", Symbol.Timer, () => _host.Capture(CaptureAction.DelayedRegion), CaptureAction.DelayedRegion),
-            Item("Copy text from screen", Symbol.ScanText, () => _host.Capture(CaptureAction.TextRegion), CaptureAction.TextRegion),
+            Item("Capture full screen", Symbol.FullScreenMaximize, () => _host.Capture(CaptureAction.FullScreen), CaptureAction.FullScreen),
+            Item("Capture this monitor", Symbol.DesktopCursor, () => _host.Capture(CaptureAction.ActiveMonitor), CaptureAction.ActiveMonitor),
+            Item("Capture last area again", Symbol.ArrowClockwiseDashes, () => _host.Capture(CaptureAction.LastRegion), CaptureAction.LastRegion),
+            Item($"Capture after {_host.Settings.DelaySeconds} seconds", Symbol.Timer3, () => _host.Capture(CaptureAction.DelayedRegion), CaptureAction.DelayedRegion),
+            Item("Copy text from screen", Symbol.ScanType, () => _host.Capture(CaptureAction.TextRegion), CaptureAction.TextRegion),
             new NativeMenuItemSeparator(),
             Item("Edit image from clipboard", Symbol.ClipboardImage, () => _host.Capture(CaptureAction.EditClipboard), CaptureAction.EditClipboard),
             Item("Open image…", Symbol.FolderOpen, () => _ = _host.OpenFileInEditorAsync()),
@@ -113,9 +123,13 @@ internal sealed class TrayController : IDisposable
     }
 
     /// <summary>
-    /// A Fluent icon drawn to a 32 px bitmap (sharp at 200% scaling, shown at 16), in the
-    /// theme's text colour. Cached per theme. Null if drawing fails: the item then shows text only.
+    /// A Fluent icon drawn to a 64 px bitmap shown at 16, in the menu's text colour. Drawn at
+    /// 4× so every display scaling up to 400% gets real pixels, then scaled down with
+    /// high-quality filtering (see TryCreate).
+    /// Cached per theme. Null if drawing fails: the item then shows text only.
     /// </summary>
+    private const int Px = 64;
+
     private Bitmap? MenuIcon(Symbol symbol)
     {
         try
@@ -133,13 +147,16 @@ internal sealed class TrayController : IDisposable
             var icon = new SymbolIcon
             {
                 Symbol = symbol,
-                FontSize = 16,
-                Foreground = new SolidColorBrush(dark ? Color.Parse("#EDEDED") : Color.Parse("#1F1F1F")),
+                FontSize = Px,
+                // The Fluent menu's own text colours, a touch softer so icons don't outshout labels.
+                Foreground = new SolidColorBrush(dark ? Color.Parse("#E6E6E6") : Color.Parse("#2B2B2B")),
             };
-            var box = new Border { Width = 16, Height = 16, Child = icon };
-            box.Measure(new Size(16, 16));
-            box.Arrange(new Rect(0, 0, 16, 16));
-            var bitmap = new RenderTargetBitmap(new PixelSize(32, 32), new Vector(192, 192));
+            var box = new Border { Width = Px, Height = Px, Child = icon };
+            box.Measure(new Size(Px, Px));
+            box.Arrange(new Rect(0, 0, Px, Px));
+            // 96 DPI on purpose: the menu draws an icon by its pixel size, so a high-DPI bitmap
+            // came out as its top-left quarter. The menu's Image is sized to 16 (Styles.axaml).
+            var bitmap = new RenderTargetBitmap(new PixelSize(Px, Px), new Vector(96, 96));
             bitmap.Render(box);
             _menuIcons[symbol] = bitmap;
             return bitmap;

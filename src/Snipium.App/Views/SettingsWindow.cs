@@ -16,15 +16,22 @@ using Snipium.Core.Storage;
 namespace Snipium.App.Views;
 
 /// <summary>
-/// Settings, applied as they change (no Save button to forget). Laid out like the OS's own
+/// Settings. Changes are held until Save, so a slip (a shortcut recorded by mistake) can be
+/// thrown away with Discard; closing with unsaved changes asks. Laid out like the OS's own
 /// settings: a page list on the left; on each page, groups of rows in cards, each row a title,
-/// a line of explanation and its control on the right. Rows that depend on another setting
-/// grey out while it's off.
+/// a line of explanation and its control on the right, all controls one width and lined up.
+/// Rows that depend on another setting grey out while it's off.
 /// </summary>
 internal sealed class SettingsWindow : Window
 {
     private readonly AppHost _host;
-    private readonly AppSettings _s;
+    private AppSettings _s;
+    private string _savedJson;
+    private readonly Button _save;
+    private readonly Button _discard;
+    private readonly TextBlock _saveState = new() { VerticalAlignment = VerticalAlignment.Center, Classes = { "rowHint" } };
+    private bool _closeConfirmed;
+    private const double ControlWidth = 250;
     private readonly ContentControl _page = new();
     private readonly ScrollViewer _scroll;
     private readonly ListBox _nav = new() { Classes = { "nav" } };
@@ -46,6 +53,7 @@ internal sealed class SettingsWindow : Window
     {
         _host = host;
         _s = host.Settings.Clone();
+        _savedJson = _s.ToJson();
         Title = "Snipium Settings";
         Width = 920;
         Height = 700;
@@ -79,11 +87,36 @@ internal sealed class SettingsWindow : Window
             Content = new Border { Padding = new Thickness(28, 22, 28, 32), Child = _page },
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
         };
+        _save = new Button { Content = "Save", Classes = { "accent" }, MinWidth = 96, IsEnabled = false };
+        _save.Click += (_, _) => Save();
+        _discard = new Button { Content = "Discard changes", MinWidth = 96, IsEnabled = false };
+        _discard.Click += (_, _) => Discard();
+        var barGrid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), MaxWidth = 720 };
+        barGrid.Children.Add(_saveState);
+        Grid.SetColumn(_discard, 1);
+        Grid.SetColumn(_save, 2);
+        _save.Margin = new Thickness(8, 0, 0, 0);
+        barGrid.Children.Add(_discard);
+        barGrid.Children.Add(_save);
+        var bar = new Border { Classes = { "savebar" }, Child = barGrid };
+
+        var main = new DockPanel();
+        DockPanel.SetDock(bar, Dock.Bottom);
+        main.Children.Add(bar);
+        main.Children.Add(_scroll);
+
         var root = new DockPanel();
         DockPanel.SetDock(side, Dock.Left);
         root.Children.Add(side);
-        root.Children.Add(_scroll);
+        root.Children.Add(main);
         Content = root;
+
+        KeyDown += (_, e) =>
+        {
+            if (e.Key == Avalonia.Input.Key.S && e.KeyModifiers.HasFlag(Avalonia.Input.KeyModifiers.Control) && IsDirty) { Save(); e.Handled = true; }
+        };
+        Closing += OnClosing;
+        UpdateSaveBar();
 
         _nav.SelectedIndex = 0;
         host.Updater.StateChanged += OnUpdaterChanged;
@@ -95,10 +128,56 @@ internal sealed class SettingsWindow : Window
         if (_nav.SelectedIndex == Pages.Length - 1) ShowPage(_nav.SelectedIndex);
     }
 
+    private bool IsDirty => _s.ToJson() != _savedJson;
+
+    /// <summary>A setting was changed (not yet saved).</summary>
     private void Commit()
     {
-        _host.ApplySettings(_s.Clone());
         UpdateDependents();
+        UpdateSaveBar();
+    }
+
+    private void UpdateSaveBar()
+    {
+        var dirty = IsDirty;
+        _save.IsEnabled = dirty;
+        _discard.IsEnabled = dirty;
+        _saveState.Text = dirty ? "You have unsaved changes." : "All changes saved.";
+    }
+
+    internal void Save()
+    {
+        _host.ApplySettings(_s.Clone());
+        _savedJson = _s.ToJson();
+        UpdateSaveBar();
+        if (_nav.SelectedIndex == 2) ShowPage(2);
+    }
+
+    internal void Discard()
+    {
+        _s = _host.Settings.Clone();
+        _savedJson = _s.ToJson();
+        ShowPage(_nav.SelectedIndex);
+        UpdateSaveBar();
+    }
+
+    private async void OnClosing(object? sender, WindowClosingEventArgs e)
+    {
+        if (_closeConfirmed || !IsDirty) return;
+        e.Cancel = true;
+        var body = new TextBlock { Text = "Save your changes to Snipium's settings?", TextWrapping = TextWrapping.Wrap, MaxWidth = 360 };
+        switch (await Dialog.ChooseAsync(this, "Unsaved changes", body, "Save", "Don't save", "Cancel"))
+        {
+            case 0:
+                Save();
+                break;
+            case 1:
+                break;
+            default:
+                return;
+        }
+        _closeConfirmed = true;
+        Close();
     }
 
     private void UpdateDependents()
@@ -109,9 +188,14 @@ internal sealed class SettingsWindow : Window
     /// <summary>For the UI check.</summary>
     internal void SelectPage(int index) => _nav.SelectedIndex = index;
 
+    private int _shownPage = -1;
+
     private void ShowPage(int index)
     {
         index = Math.Clamp(index, 0, Pages.Length - 1);
+        // Rebuilding the page you're on (after a change) keeps your place in it.
+        var keep = index == _shownPage ? _scroll.Offset : default;
+        _shownPage = index;
         _dependents.Clear();
         var page = new StackPanel { MaxWidth = 720, HorizontalAlignment = HorizontalAlignment.Stretch };
         page.Children.Add(new TextBlock { Text = Pages[index].Name, FontSize = 26, FontWeight = FontWeight.SemiBold });
@@ -132,6 +216,7 @@ internal sealed class SettingsWindow : Window
         }
         _page.Content = page;
         UpdateDependents();
+        if (keep != default) Avalonia.Threading.Dispatcher.UIThread.Post(() => _scroll.Offset = keep, Avalonia.Threading.DispatcherPriority.Loaded);
     }
 
     // ---- Building blocks ----
@@ -222,7 +307,7 @@ internal sealed class SettingsWindow : Window
         {
             ItemsSource = options.Select(o => o.Text).ToList(),
             SelectedIndex = Math.Max(0, Array.FindIndex(options, o => Equals(o.Value, current))),
-            Width = 250,
+            Width = ControlWidth,
         };
         combo.SelectionChanged += (_, _) =>
         {
@@ -233,20 +318,17 @@ internal sealed class SettingsWindow : Window
         Row(group, title, hint, combo, icon, enabledWhen);
     }
 
-    private void Number(StackPanel group, string title, string? hint, int value, int min, int max, Action<int> set, string? unit = null, Symbol? icon = null, Func<bool>? enabledWhen = null)
+    /// <summary>
+    /// A number picked from sensible steps, its unit in the text ("5 seconds", "8× zoom"), so
+    /// every control is a dropdown of one width. A value set by hand in the file is kept.
+    /// </summary>
+    private void NumberChoice(StackPanel group, string title, string? hint, int[] steps, int current, Func<int, string> text, Action<int> set, Symbol? icon = null, Func<bool>? enabledWhen = null)
     {
-        var box = new NumericUpDown { Value = value, Minimum = min, Maximum = max, FormatString = "0", Width = 120, ClipValueToMinMax = true };
-        box.ValueChanged += (_, _) =>
-        {
-            if (box.Value is not { } v) return;
-            set((int)v);
-            Commit();
-        };
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        row.Children.Add(box);
-        if (unit is not null) row.Children.Add(new TextBlock { Text = unit, VerticalAlignment = VerticalAlignment.Center, Classes = { "rowHint" }, Margin = new Thickness(0), MinWidth = 52 });
-        Row(group, title, hint, row, icon, enabledWhen);
+        var values = steps.Contains(current) ? steps : [.. steps.Append(current).Order()];
+        Choice(group, title, hint, [.. values.Select(v => (v, text(v)))], current, set, icon, enabledWhen);
     }
+
+    private static string Plural(int n, string one, string many) => n == 1 ? $"1 {one}" : $"{n} {many}";
 
     private static Control Swatches(IEnumerable<string> colours, string current, Action<string> pick)
     {
@@ -342,7 +424,8 @@ internal sealed class SettingsWindow : Window
             (AfterCapture.CopyAndSave, "Copy and save it"),
             (AfterCapture.OpenEditor, "Open it in the editor"),
         ], _s.AfterCapture, v => _s.AfterCapture = v, Symbol.ArrowForward);
-        Number(after, "Hide the preview after", "0 keeps it until you choose.", _s.PreviewSeconds, 0, 120, v => _s.PreviewSeconds = v, "seconds",
+        NumberChoice(after, "Hide the preview", "Or keep it until you choose what to do.", [0, 3, 5, 8, 10, 15, 30, 60], _s.PreviewSeconds,
+            v => v == 0 ? "Keep it open" : "After " + Plural(v, "second", "seconds"), v => _s.PreviewSeconds = v,
             Symbol.Timer, () => _s.AfterCapture == AfterCapture.ShowPreview);
         Toggle(after, "Always copy to the clipboard too", "Ready to paste, whatever else happens.",
             _s.AlwaysCopyToClipboard, v => _s.AlwaysCopyToClipboard = v, Symbol.Copy,
@@ -352,12 +435,14 @@ internal sealed class SettingsWindow : Window
         var select = Group(page, "Selecting an area");
         Toggle(select, "Magnifier", "Zoomed pixels beside the pointer, with position, size and colour.",
             _s.ShowMagnifier, v => _s.ShowMagnifier = v, Symbol.ZoomIn);
-        Number(select, "Magnifier zoom", null, _s.MagnifierZoom, 3, 20, v => _s.MagnifierZoom = v, "×", Symbol.ZoomFit, () => _s.ShowMagnifier);
+        NumberChoice(select, "Magnifier zoom", "How much bigger the magnifier shows pixels.", [4, 6, 8, 10, 12, 16], _s.MagnifierZoom,
+            v => $"{v}× bigger", v => _s.MagnifierZoom = v, Symbol.ZoomFit, () => _s.ShowMagnifier);
         Toggle(select, "Crosshair", "Lines across the screen through the pointer.", _s.ShowCrosshair, v => _s.ShowCrosshair = v, Symbol.Add);
         Toggle(select, "Highlight windows", _host.Platform.Windows.IsSupported ? "Point at a window and click to capture just that window." : "Not available on this desktop.",
             _s.DetectWindows, v => _s.DetectWindows = v, Symbol.Window, () => _host.Platform.Windows.IsSupported);
         Toggle(select, "Include the mouse pointer", null, _s.IncludeCursor, v => _s.IncludeCursor = v, Symbol.CursorClick);
-        Number(select, "Delayed capture waits", "Time to open a menu or hover something first.", _s.DelaySeconds, 1, 60, v => _s.DelaySeconds = v, "seconds", Symbol.HourglassHalf);
+        NumberChoice(select, "Delayed capture waits", "Time to open a menu or hover something first.", [1, 2, 3, 5, 10, 15, 30], _s.DelaySeconds,
+            v => Plural(v, "second", "seconds"), v => _s.DelaySeconds = v, Symbol.HourglassHalf);
     }
 
     private void Shortcuts(Panel page)
@@ -370,11 +455,7 @@ internal sealed class SettingsWindow : Window
             : OperatingSystem.IsMacOS()
                 ? "Macs have no Print Screen key: Snipium uses F13, where a PC keyboard's Print Screen arrives."
                 : "Turns off the desktop's own screenshot shortcut where Snipium knows how.";
-        Toggle(prtsc, "Use Print Screen for Snipium", osHint, _s.TakeOverPrintScreen, v =>
-        {
-            _s.TakeOverPrintScreen = v;
-            ShowHotkeyProblems();
-        }, Symbol.Keyboard);
+        Toggle(prtsc, "Use Print Screen for Snipium", osHint, _s.TakeOverPrintScreen, v => _s.TakeOverPrintScreen = v, Symbol.Keyboard);
 
         var keys = Group(page, "Shortcuts");
         (CaptureAction Action, string Text, Symbol Icon)[] rows =
@@ -388,33 +469,39 @@ internal sealed class SettingsWindow : Window
             (CaptureAction.TextRegion, "Copy text from the screen", Symbol.ScanText),
             (CaptureAction.EditClipboard, "Edit the image on the clipboard", Symbol.ClipboardImage),
         ];
+        var defaults = AppSettings.DefaultHotkeys();
         foreach (var (action, text, icon) in rows)
         {
             var value = _s.Hotkeys.GetValueOrDefault(action, "");
-            var box = new HotkeyBox(value, suspend => _host.Platform.Hotkeys.Suspended = suspend);
-            ToolTip.SetTip(box, "Click, then press the keys. Backspace removes it; Esc cancels.");
+            var standard = defaults.GetValueOrDefault(action, "");
+            var box = new HotkeyBox(value, suspend => _host.Platform.Hotkeys.Suspended = suspend) { Width = ControlWidth - 2 * 36 };
+            ToolTip.SetTip(box, "Click, then press the keys. Esc stops listening.");
             box.Changed += (_, v) => SetHotkey(action, v);
-            var clear = Ui.ToolButton(Symbol.Dismiss, "Remove this shortcut", box.Clear, 14);
-            clear.IsVisible = value.Length > 0;
-            var controls = Buttons(box, clear);
-            controls.Spacing = 4;
-            // Keep the keycaps lined up whether or not a row has its remove button.
-            controls.MinWidth = 230 + 4 + 34;
+            // Small buttons beside each keycap; a button that doesn't apply stays as an empty
+            // space so the keycaps line up.
+            var clear = Ui.ToolButton(Symbol.Backspace, "Clear the keys (leaves this without a shortcut)", box.Clear, 16);
+            var reset = Ui.ToolButton(Symbol.ArrowUndo, standard.Length > 0 ? $"Back to the default ({standard.Replace("+", " + ", StringComparison.Ordinal)})" : "Back to the default (none)",
+                () => SetHotkey(action, standard), 16);
+            Slot(clear, value.Length > 0);
+            Slot(reset, !string.Equals(value, standard, StringComparison.OrdinalIgnoreCase));
+            var controls = Buttons(box, clear, reset);
+            controls.Spacing = 0;
             Row(keys, text, null, controls, icon);
         }
         var footer = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(16, 10) };
+        // Footer: problems from the last save on the left, "all back to defaults" on the right.
         var problems = new TextBlock { Classes = { "rowHint" }, VerticalAlignment = VerticalAlignment.Center };
         Dyn(problems, TextBlock.ForegroundProperty, "DangerText");
         _hotkeyProblems = problems;
         footer.Children.Add(problems);
-        var reset = Action("Restore defaults", Symbol.ArrowReset, () =>
+        var resetAll = Action("Restore all defaults", Symbol.ArrowReset, () =>
         {
             _s.Hotkeys = AppSettings.DefaultHotkeys();
             Commit();
             ShowPage(2);
         });
-        Grid.SetColumn(reset, 1);
-        footer.Children.Add(reset);
+        Grid.SetColumn(resetAll, 1);
+        footer.Children.Add(resetAll);
         AddRow(keys, footer);
         ShowHotkeyProblems();
 
@@ -432,6 +519,14 @@ internal sealed class SettingsWindow : Window
 
     private TextBlock? _hotkeyProblems;
 
+    private static void Slot(Button b, bool on)
+    {
+        b.Width = 36;
+        b.Opacity = on ? 1 : 0;
+        b.IsHitTestVisible = on;
+        b.Focusable = on;
+    }
+
     private void SetHotkey(CaptureAction action, string value)
     {
         // A key combination can do only one thing: take it from any other action.
@@ -447,9 +542,10 @@ internal sealed class SettingsWindow : Window
         ShowPage(2);
     }
 
+    /// <summary>Shortcuts the OS refused when settings were last saved.</summary>
     private void ShowHotkeyProblems()
     {
-        var failed = _host.ApplyHotkeys();
+        var failed = _host.HotkeyFailures;
         if (_hotkeyProblems is null) return;
         _hotkeyProblems.Text = failed.Count == 0 ? "" : "Couldn't use " + string.Join(", ", failed.Select(f => f.Hotkey.ToString())) + ": another app has it.";
     }
@@ -500,8 +596,7 @@ internal sealed class SettingsWindow : Window
         var pattern = new TextBox { Text = _s.FileNamePattern };
         var example = new TextBlock { Classes = { "rowHint" } };
         void ShowExample() => example.Text = "Example: " + FileNamer.Expand(pattern.Text ?? "", DateTime.Now, 1280, 720, "firefox", "GitHub") + FileNamer.Extension(_s.Format);
-        pattern.TextChanged += (_, _) => { _s.FileNamePattern = pattern.Text ?? ""; ShowExample(); };
-        pattern.LostFocus += (_, _) => Commit();
+        pattern.TextChanged += (_, _) => { _s.FileNamePattern = pattern.Text ?? ""; ShowExample(); Commit(); };
         var tokens = new WrapPanel { Margin = new Thickness(0, 2, 0, -6) };
         foreach (var (token, label) in new[] { ("{yyyy}-{MM}-{dd}", "Date"), ("{HH}.{mm}.{ss}", "Time"), ("{app}", "App"), ("{title}", "Window title"), ("{w}×{h}", "Size") })
         {
@@ -529,7 +624,8 @@ internal sealed class SettingsWindow : Window
         Choice(format, "Save as", null,
             [(ImageFormat.Png, "PNG (sharp, best for screens)"), (ImageFormat.Jpeg, "JPEG (smaller, for photos)"), (ImageFormat.WebP, "WebP (small and sharp)"), (ImageFormat.Bmp, "BMP")],
             _s.Format, v => { _s.Format = v; ShowExample(); }, Symbol.Image);
-        Number(format, "Quality", "Higher is sharper but bigger.", _s.JpegQuality, 10, 100, v => _s.JpegQuality = v, "%", Symbol.Sparkle,
+        NumberChoice(format, "Quality", "JPEG and WebP only. Higher is sharper but bigger.", [50, 60, 70, 80, 85, 90, 95, 100], _s.JpegQuality,
+            v => v switch { 100 => "100% (best)", 90 => "90% (recommended)", _ => $"{v}%" }, v => _s.JpegQuality = v, Symbol.Sparkle,
             () => _s.Format is ImageFormat.Jpeg or ImageFormat.WebP);
     }
 
@@ -543,36 +639,20 @@ internal sealed class SettingsWindow : Window
                 Commit();
                 ShowPage(4);
             }), Symbol.Color);
-        Number(markup, "Line thickness", "Arrows, lines, boxes and the pen.", (int)_s.DefaultStroke, 1, 30, v => _s.DefaultStroke = v, "px", Symbol.LineThickness);
-        Number(markup, "Text size", null, (int)_s.DefaultFontSize, 8, 120, v => _s.DefaultFontSize = v, "px", Symbol.TextFontSize);
-        Number(markup, "Blur and pixelate strength", null, _s.BlurStrength, 3, 60, v => _s.BlurStrength = v, null, Symbol.Blur);
+        NumberChoice(markup, "Line thickness", "Arrows, lines, boxes and the pen.", [1, 2, 3, 4, 5, 6, 8, 10, 12, 16, 20], (int)_s.DefaultStroke,
+            v => $"{v} px", v => _s.DefaultStroke = v, Symbol.LineThickness);
+        NumberChoice(markup, "Text size", null, [12, 14, 16, 18, 20, 24, 28, 32, 40, 48, 64, 72], (int)_s.DefaultFontSize,
+            v => $"{v} px", v => _s.DefaultFontSize = v, Symbol.TextFontSize);
+        NumberChoice(markup, "Blur and pixelate strength", "Stronger hides more.", [4, 6, 8, 12, 16, 24, 32, 48], _s.BlurStrength,
+            v => v switch { <= 6 => $"Light ({v})", <= 12 => $"Medium ({v})", <= 24 => $"Strong ({v})", _ => $"Very strong ({v})" }, v => _s.BlurStrength = v, Symbol.Blur);
         Toggle(markup, "Soft shadows", "A gentle shadow under arrows, shapes and text, so they stand out on busy pictures.", _s.EditorShadows, v => _s.EditorShadows = v, Symbol.Layer);
     }
 
     private void Ai(Panel page)
     {
         var main = Group(page, "AI tools");
-        Toggle(main, "Turn on the AI tools", "Blur faces, hide personal info, erase objects, remove backgrounds and copy text.", _s.AiEnabled, v => _s.AiEnabled = v, Symbol.Sparkle);
-        Toggle(main, "Blur faces in every capture", "Handy before sharing screenshots of video calls.", _s.AutoBlurFaces, v => _s.AutoBlurFaces = v, Symbol.PersonCircle, () => _s.AiEnabled);
-
-        var find = Group(page, "Hide personal info looks for");
-        (string Kind, string Text, Symbol Icon)[] kinds =
-        [
-            (SensitiveKinds.Email, "Email addresses", Symbol.Mail),
-            (SensitiveKinds.Phone, "Phone numbers", Symbol.Phone),
-            (SensitiveKinds.CardNumber, "Card numbers", Symbol.Payment),
-            (SensitiveKinds.IpAddress, "IP addresses", Symbol.Globe),
-            (SensitiveKinds.Secret, "API keys, tokens and passwords", Symbol.Key),
-            (SensitiveKinds.Url, "Links", Symbol.Link),
-        ];
-        foreach (var (kind, text, icon) in kinds)
-        {
-            Toggle(find, text, null, _s.RedactKinds.Contains(kind), on =>
-            {
-                _s.RedactKinds.Remove(kind);
-                if (on) _s.RedactKinds.Add(kind);
-            }, icon, () => _s.AiEnabled);
-        }
+        Toggle(main, "AI tools in the editor", "Blur faces, hide personal info, erase objects, remove backgrounds and copy text. Each runs only when you click it.", _s.AiEnabled, v => _s.AiEnabled = v, Symbol.Sparkle);
+        Toggle(main, "Blur faces in every capture", "Off unless you turn it on. Handy before sharing screenshots of video calls.", _s.AutoBlurFaces, v => _s.AutoBlurFaces = v, Symbol.PersonCircle, () => _s.AiEnabled);
 
         var status = Group(page, "Models");
         foreach (var (feature, name, icon) in new[]
@@ -599,7 +679,8 @@ internal sealed class SettingsWindow : Window
     {
         var keep = Group(page, "Recent captures");
         Toggle(keep, "Keep recent captures", "Kept only on this computer.", _s.KeepHistory, v => _s.KeepHistory = v, Symbol.History);
-        Number(keep, "Keep up to", "The oldest go first.", _s.HistoryLimit, 5, 2000, v => _s.HistoryLimit = v, "captures", Symbol.Stack, () => _s.KeepHistory);
+        NumberChoice(keep, "Keep up to", "The oldest go first.", [25, 50, 100, 250, 500, 1000], _s.HistoryLimit,
+            v => Plural(v, "capture", "captures"), v => _s.HistoryLimit = v, Symbol.Stack, () => _s.KeepHistory);
 
         var count = _host.History.Entries.Count;
         var manage = Group(page, "Manage");

@@ -11,6 +11,18 @@ namespace Snipium.App.Services;
 /// </summary>
 internal static partial class ForegroundHelper
 {
+    /// <summary>
+    /// Puts an already-open window in front of everything: un-minimises it, shows it if hidden,
+    /// and takes the foreground (a plain Activate from the tray menu only flashes the taskbar).
+    /// </summary>
+    public static void BringToFront(Window window)
+    {
+        if (!window.IsVisible) window.Show();
+        if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
+        // After the tray menu has closed, or the menu would take the focus straight back.
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => ForceActivate(window), Avalonia.Threading.DispatcherPriority.Background);
+    }
+
     public static void ForceActivate(Window window)
     {
         window.Activate();

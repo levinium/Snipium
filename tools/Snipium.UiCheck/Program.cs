@@ -188,7 +188,7 @@ var ai = host.Ai;
 foreach (var f in Enum.GetValues<Snipium.Core.Ai.AiFeature>()) Console.WriteLine($"  AI {f}: {ai.UnavailableReason(f) ?? "ready"}");
 if (ai.UnavailableReason(Snipium.Core.Ai.AiFeature.TextRecognition) is null)
 {
-    var redact = typeof(EditorWindow).GetMethod("RedactAsync", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+    var redact = typeof(EditorWindow).GetMethod("RedactAsync", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance, Type.EmptyTypes)!;
     var before = doc.Annotations.Count;
     WaitTask((Task)redact.Invoke(editor, null)!);
     var hidden = doc.Annotations.Count - before;
@@ -202,6 +202,16 @@ if (ai.UnavailableReason(Snipium.Core.Ai.AiFeature.ObjectEraser) is null)
     var erased = ai.EraseAsync(doc.Base, mask);
     WaitTask(erased, 120);
     File.WriteAllBytes(Path.Combine(output, "12-ai-erase.png"), ImageIO.Encode(erased.Result, ImageFormat.Png));
+}
+
+// Hide personal info asks what to look for.
+var hideButton = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(editor).OfType<Button>().FirstOrDefault(b => b.Flyout is not null && Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(b).OfType<TextBlock>().Any(t => t.Text == "Hide personal info…"));
+Check(hideButton is not null, "Hide personal info opens a chooser");
+if (hideButton?.Flyout is { } chooser)
+{
+    chooser.ShowAt(hideButton);
+    Shot("11b-editor-hide-chooser", editor);
+    chooser.Hide();
 }
 
 // Dark theme editor.
@@ -223,6 +233,21 @@ app.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark;
 settings.SelectPage(2);
 Shot("28-settings-shortcuts-dark", settings);
 app.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Light;
+
+// Changes wait for Save; Discard puts them back.
+var sField = typeof(SettingsWindow).GetField("_s", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+var saveButton = (Button)typeof(SettingsWindow).GetField("_save", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(settings)!;
+var setHotkey = typeof(SettingsWindow).GetMethod("SetHotkey", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+var liveBefore = host.Settings.Hotkeys[Snipium.Core.Hotkeys.CaptureAction.Region];
+setHotkey.Invoke(settings, [Snipium.Core.Hotkeys.CaptureAction.Region, ""]);
+Pump(200);
+Check(saveButton.IsEnabled && host.Settings.Hotkeys[Snipium.Core.Hotkeys.CaptureAction.Region] == liveBefore, "a cleared shortcut waits for Save");
+Shot("29-settings-unsaved", settings);
+settings.Discard();
+Check(!saveButton.IsEnabled && ((AppSettings)sField.GetValue(settings)!).Hotkeys[Snipium.Core.Hotkeys.CaptureAction.Region] == liveBefore, "Discard brings the shortcut back");
+((AppSettings)sField.GetValue(settings)!).DelaySeconds = 7;
+settings.Save();
+Check(host.Settings.DelaySeconds == 7 && !saveButton.IsEnabled, "Save applies the change");
 settings.Close();
 
 // ---- History ----
@@ -240,15 +265,15 @@ foreach (var theme in new[] { Avalonia.Styling.ThemeVariant.Light, Avalonia.Styl
     Pump(100);
     var tray = new TrayController(host);
     var menuIcon = typeof(TrayController).GetMethod("MenuIcon", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
-    var strip = new SKBitmap(32 * 6 + 50, 32, SKColorType.Bgra8888, SKAlphaType.Premul);
+    var strip = new SKBitmap(72 * 6, 64, SKColorType.Bgra8888, SKAlphaType.Premul);
     using (var sc = new SKCanvas(strip))
     {
         sc.Clear(theme == Avalonia.Styling.ThemeVariant.Dark ? new SKColor(0x2B, 0x2B, 0x2B) : SKColors.White);
         var i = 0;
-        foreach (var sym in new[] { FluentIcons.Common.Symbol.Screenshot, FluentIcons.Common.Symbol.Window, FluentIcons.Common.Symbol.Desktop, FluentIcons.Common.Symbol.ScanText, FluentIcons.Common.Symbol.Settings, FluentIcons.Common.Symbol.Power })
+        foreach (var sym in new[] { FluentIcons.Common.Symbol.SelectObject, FluentIcons.Common.Symbol.Window, FluentIcons.Common.Symbol.FullScreenMaximize, FluentIcons.Common.Symbol.ScanType, FluentIcons.Common.Symbol.Settings, FluentIcons.Common.Symbol.Power })
         {
             var bmp = (Avalonia.Media.Imaging.Bitmap?)menuIcon.Invoke(tray, [sym]);
-            Check(bmp is { PixelSize.Width: 32 }, $"tray menu icon {sym} ({theme})");
+            Check(bmp is { PixelSize.Width: 64 }, $"tray menu icon {sym} ({theme})");
             if (bmp is null) continue;
             using var ms = new MemoryStream();
 #pragma warning disable CS0618
@@ -256,12 +281,31 @@ foreach (var theme in new[] { Avalonia.Styling.ThemeVariant.Light, Avalonia.Styl
 #pragma warning restore CS0618
             using var decoded = SKBitmap.Decode(ms.ToArray());
             var inked = 0;
-            for (var y = 0; y < 32; y++) for (var x = 0; x < 32; x++) if (decoded.GetPixel(x, y).Alpha > 64) inked++;
+            for (var y = 0; y < 64; y++) for (var x = 0; x < 64; x++) if (decoded.GetPixel(x, y).Alpha > 64) inked++;
             Check(inked > 20, $"  icon has ink ({inked} px)");
-            sc.DrawBitmap(decoded, i++ * 40, 0);
+            sc.DrawBitmap(decoded, i++ * 72, 0);
         }
     }
     using (var f = File.Create(Path.Combine(output, $"32-tray-icons-{theme}.png"))) strip.Encode(f, SKEncodedImageFormat.Png, 100);
+
+    // The menu as Windows shows it: Avalonia draws the tray menu itself, from these items.
+    var build = typeof(TrayController).GetMethod("BuildMenu", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+    var native = (NativeMenu)build.Invoke(tray, null)!;
+    var menu = new StackPanel { Width = 340 };
+    foreach (var item in native.Items)
+    {
+        if (item is NativeMenuItem m)
+        {
+            var img = new Image { Source = m.Icon, Width = 16, Height = 16 };
+            RenderOptions.SetBitmapInterpolationMode(img, Avalonia.Media.Imaging.BitmapInterpolationMode.HighQuality);
+            menu.Children.Add(new MenuItem { Header = m.Header, Icon = img, InputGesture = m.Gesture });
+        }
+        else menu.Children.Add(new Separator());
+    }
+    var menuWin = new Window { SizeToContent = SizeToContent.WidthAndHeight, Content = new Border { Padding = new Thickness(4), Child = menu } };
+    menuWin.Show();
+    Shot($"33-tray-menu-{theme}", menuWin);
+    menuWin.Close();
 }
 app.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Light;
 

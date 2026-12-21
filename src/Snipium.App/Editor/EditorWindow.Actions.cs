@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -24,18 +25,19 @@ internal sealed partial class EditorWindow
         _props.Children.Add(new TextBlock { Text = "AI tools", Classes = { "h2" } });
         _props.Children.Add(new TextBlock { Text = "Run on this computer. Nothing is uploaded.", Classes = { "hint" }, Margin = new Thickness(0, -2, 0, 4) });
         var grid = new StackPanel();
-        Button Ai(Symbol icon, string text, string tip, AiFeature feature, Func<Task> run)
+        Button Ai(Symbol icon, string text, string tip, AiFeature feature, Func<Task>? run)
         {
             var b = new Button { Content = Ui.IconText(icon, text), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 4) };
             var why = !_host.Settings.AiEnabled ? "AI tools are switched off in Settings." : _host.Ai.UnavailableReason(feature);
             ToolTip.SetTip(b, why ?? tip);
             b.IsEnabled = why is null && !_busy;
-            b.Click += (_, _) => _ = RunBusyAsync(run);
+            if (run is not null) b.Click += (_, _) => _ = RunBusyAsync(run);
             grid.Children.Add(b);
             return b;
         }
         Ai(Symbol.PersonCircle, "Blur faces", "Finds every face and pixelates it. Each one stays editable.", AiFeature.FaceDetection, BlurFacesAsync);
-        Ai(Symbol.ShieldLock, "Hide personal info", "Finds emails, phone numbers, card numbers, IP addresses and keys, and blacks them out.", AiFeature.TextRecognition, RedactAsync);
+        var hide = Ai(Symbol.ShieldLock, "Hide personal info…", "Choose what to look for, then black it out.", AiFeature.TextRecognition, null);
+        hide.Flyout = RedactFlyout();
         Ai(Symbol.EraserTool, "Erase objects…", "Brush over anything to remove it and fill in the background.", AiFeature.ObjectEraser, () => { SetTool(EditorTool.Eraser); return Task.CompletedTask; });
         Ai(Symbol.ImageSparkle, "Remove background", "Keeps the main subject; the rest becomes transparent.", AiFeature.BackgroundRemoval, RemoveBackgroundAsync);
         Ai(Symbol.ScanText, "Copy text", "Reads the text in the picture and copies it.", AiFeature.TextRecognition, CopyTextAsync);
@@ -120,10 +122,55 @@ internal sealed partial class EditorWindow
         SetTool(EditorTool.Select);
     }
 
-    private async Task RedactAsync()
+    private static readonly (string Kind, string Text)[] RedactChoices =
+    [
+        (SensitiveKinds.Email, "Email addresses"),
+        (SensitiveKinds.Phone, "Phone numbers"),
+        (SensitiveKinds.CardNumber, "Card numbers"),
+        (SensitiveKinds.IpAddress, "IP addresses"),
+        (SensitiveKinds.Secret, "API keys, tokens and passwords"),
+        (SensitiveKinds.Url, "Links"),
+    ];
+
+    /// <summary>
+    /// What to hide, ticked here each time rather than buried in Settings. The choice is
+    /// remembered for next time.
+    /// </summary>
+    private Flyout RedactFlyout()
+    {
+        var flyout = new Flyout { Placement = PlacementMode.BottomEdgeAlignedLeft };
+        var panel = new StackPanel { Spacing = 2, Width = 260 };
+        panel.Children.Add(new TextBlock { Text = "Hide personal info", FontWeight = FontWeight.SemiBold });
+        panel.Children.Add(new TextBlock { Text = "Reads the text in the picture and blacks out:", Classes = { "hint" }, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) });
+        var chosen = _host.Settings.RedactKinds.Count > 0 ? _host.Settings.RedactKinds : [.. SensitiveKinds.All];
+        var boxes = new List<(string Kind, CheckBox Box)>();
+        var go = new Button { Content = Ui.IconText(Symbol.ShieldLock, "Hide"), Classes = { "accent" }, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 8, 0, 0) };
+        foreach (var (kind, text) in RedactChoices)
+        {
+            var box = new CheckBox { Content = text, IsChecked = chosen.Contains(kind) };
+            box.IsCheckedChanged += (_, _) => go.IsEnabled = boxes.Any(b => b.Box.IsChecked == true);
+            boxes.Add((kind, box));
+            panel.Children.Add(box);
+        }
+        go.Click += (_, _) =>
+        {
+            var kinds = boxes.Where(b => b.Box.IsChecked == true).Select(b => b.Kind).ToList();
+            flyout.Hide();
+            var settings = _host.Settings.Clone();
+            settings.RedactKinds = kinds;
+            _host.ApplySettings(settings);
+            _ = RunBusyAsync(() => RedactAsync(kinds));
+        };
+        panel.Children.Add(go);
+        flyout.Content = panel;
+        return flyout;
+    }
+
+    private Task RedactAsync() => RedactAsync(_host.Settings.RedactKinds.Count > 0 ? _host.Settings.RedactKinds : [.. SensitiveKinds.All]);
+
+    private async Task RedactAsync(IReadOnlyCollection<string> kinds)
     {
         _status.Text = "Reading the picture…";
-        var kinds = _host.Settings.RedactKinds.Count > 0 ? _host.Settings.RedactKinds : [.. SensitiveKinds.All];
         var matches = await _host.Ai.FindSensitiveTextAsync(_doc.Base, kinds);
         if (matches.Count == 0)
         {

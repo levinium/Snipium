@@ -129,8 +129,13 @@ internal sealed class AppHost
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Toasts.Show("Couldn't save settings", e.Message, important: true); }
     }
 
+    /// <summary>The shortcuts the OS refused at the last registration.</summary>
+    public IReadOnlyList<HotkeyBinding> HotkeyFailures { get; private set; } = [];
+
     /// <summary>Registers the hotkeys; returns the ones the OS refused, for Settings to show.</summary>
-    public IReadOnlyList<HotkeyBinding> ApplyHotkeys()
+    public IReadOnlyList<HotkeyBinding> ApplyHotkeys() => HotkeyFailures = RegisterHotkeys();
+
+    private IReadOnlyList<HotkeyBinding> RegisterHotkeys()
     {
         var bindings = Settings.HotkeyBindings();
         if (!Settings.TakeOverPrintScreen)
@@ -179,33 +184,31 @@ internal sealed class AppHost
     {
         if (_settingsWindow is { } open)
         {
-            open.Activate();
+            ForegroundHelper.BringToFront(open);
             return;
         }
         _settingsWindow = new SettingsWindow(this);
         _settingsWindow.Closed += (_, _) => _settingsWindow = null;
-        _settingsWindow.Show();
-        _settingsWindow.Activate();
+        ForegroundHelper.BringToFront(_settingsWindow);
     }
 
     public void ShowHistory()
     {
         if (_historyWindow is { } open)
         {
-            open.Activate();
+            ForegroundHelper.BringToFront(open);
             return;
         }
         _historyWindow = new HistoryWindow(this);
         _historyWindow.Closed += (_, _) => _historyWindow = null;
-        _historyWindow.Show();
-        _historyWindow.Activate();
+        ForegroundHelper.BringToFront(_historyWindow);
     }
 
     public EditorWindow OpenEditor(PixelImage image, string? path = null, string? historyId = null)
     {
         var editor = new EditorWindow(this, image, path, historyId);
         editor.Show();
-        editor.Activate();
+        ForegroundHelper.BringToFront(editor);
         return editor;
     }
 
@@ -336,7 +339,7 @@ internal sealed class AppHost
     {
         var dirty = OpenWindows.OfType<EditorWindow>().Where(e => e.HasUnsavedChanges).ToList();
         if (dirty.Count == 0) return true;
-        dirty[0].Activate();
+        ForegroundHelper.BringToFront(dirty[0]);
         dirty[0].ShowUnsavedNotice();
         return false;
     }

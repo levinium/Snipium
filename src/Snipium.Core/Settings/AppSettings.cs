@@ -96,6 +96,9 @@ public sealed class AppSettings
         [.. Hotkeys.Select(p => Hotkey.TryParse(p.Value, out var h) && !h.IsNone ? new HotkeyBinding(p.Key, h) : null)
             .OfType<HotkeyBinding>()];
 
+    /// <summary>The settings as JSON: two copies are the same exactly when this is.</summary>
+    public string ToJson() => System.Text.Json.JsonSerializer.Serialize(this, SettingsJson.Default.AppSettings);
+
     /// <summary>A deep copy, so the Settings window can edit without touching the live one.</summary>
     public AppSettings Clone()
     {
