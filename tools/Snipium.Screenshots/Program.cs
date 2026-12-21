@@ -87,7 +87,9 @@ app.RequestedThemeVariant = ThemeVariant.Dark;
 
 // ---- The made-up desktop ----
 const int DeskW = 1600, DeskH = 900;
-var appRect = new PixelRect(220, 110, 1000, 600);
+var appRect = new PixelRect(220, 130, 1000, 540);
+// What gets captured: the page, without the window's title bar (36 px).
+var shotRect = new PixelRect(appRect.X, appRect.Y + 36, appRect.Width, appRect.Height - 36);
 var page = new BookingPage();
 var desktopWindow = new Window
 {
@@ -97,11 +99,11 @@ var desktopWindow = new Window
 };
 desktopWindow.Show();
 var desktop = Frame(desktopWindow);
-// Where each spot is in the captured picture, which starts at the window's corner.
-Rect PageRect(Control c) => new(c.TranslatePoint(new Point(0, 0), desktopWindow)!.Value - new Point(appRect.X, appRect.Y), c.Bounds.Size);
+// Where each spot is in the captured picture.
+Rect PageRect(Control c) => new(c.TranslatePoint(new Point(0, 0), desktopWindow)!.Value - new Point(shotRect.X, shotRect.Y), c.Bounds.Size);
 var spots = page.Spots.ToDictionary(kv => kv.Key, kv => PageRect(kv.Value));
 desktopWindow.Close();
-var capture = desktop.Crop(appRect);
+var capture = desktop.Crop(shotRect);
 
 // ---- Selecting an area ----
 var snapshot = new DesktopSnapshot(desktop, new PixelRect(0, 0, DeskW, DeskH),
@@ -112,13 +114,11 @@ using (var session = new OverlaySession(snapshot, windows, OverlayPurpose.Image)
     var view = new OverlayView(session, host.Settings, new PixelPoint(0, 0), 1);
     var win = new Window { Width = DeskW, Height = DeskH, Content = view };
     win.Show();
-    // From above the trip summary down to the corner of its button, so the magnifier has
-    // something to show.
-    var summary = spots["summary"];
-    var button = spots["confirm"];
-    session.MoveCursor(appRect.X + (int)summary.X - 12, appRect.Y + (int)summary.Y - 12);
+    // Dragging out the page under the title bar: the picture the editor shot then marks up.
+    // The pointer sits on the page's corner, so the magnifier shows the edge being hit.
+    session.MoveCursor(shotRect.X, shotRect.Y);
     session.BeginDrag();
-    session.MoveCursor(appRect.X + (int)button.Right - 3, appRect.Y + (int)button.Bottom - 3);
+    session.MoveCursor(shotRect.Right - 1, shotRect.Bottom - 1);
     Shot("select", win);
     session.EndDrag();
     win.Close();
@@ -136,7 +136,7 @@ using (var session = new OverlaySession(snapshot, windows, OverlayPurpose.Image)
 
 // ---- The editor, marked up ----
 var editor = host.OpenEditor(capture);
-editor.Width = 1440;
+editor.Width = 1600; // the same shape as the drag shot beside it
 editor.Height = 900;
 Pump(600);
 var doc = Field<EditorDocument>(editor, "_doc");
@@ -154,7 +154,6 @@ doc.Add(new StepAnnotation { Center = new Point(email.Right - 24, email.Y + emai
 doc.Add(new StepAnnotation { Center = new Point(card2.Right - 24, card2.Y + card2.Height / 2), Number = 2, Color = blue });
 doc.Add(new StepAnnotation { Center = new Point(confirm.X - 22, confirm.Y + confirm.Height / 2), Number = 3, Color = blue });
 doc.Add(new RectAnnotation { Kind = RectKind.Pixelate, A = new Point(card2.X + 8, card2.Y + 7), B = new Point(card2.X + 166, card2.Bottom - 7), Strength = 8 });
-doc.Add(new RectAnnotation { Kind = RectKind.Highlight, A = new Point(total.X - 6, total.Y - 4), B = new Point(total.Right + 6, total.Bottom + 4), Color = Color.Parse("#FFE14D") });
 doc.Add(new RectAnnotation { Kind = RectKind.Rectangle, A = new Point(confirm.X - 6, confirm.Y - 6), B = new Point(confirm.Right + 6, confirm.Bottom + 6), Color = red, StrokeWidth = 4, CornerRadius = 10 });
 doc.Add(new CalloutAnnotation
 {
@@ -164,16 +163,16 @@ doc.Add(new CalloutAnnotation
     Text = "Check these match the invite",
     FontSize = 17,
     Color = blue,
+    FillColor = blue,
     StrokeWidth = 3,
 });
-doc.Add(new LineAnnotation { Kind = LineKind.Arrow, Start = new Point(confirm.X - 20, confirm.Bottom + 66), End = new Point(confirm.X + 16, confirm.Bottom + 8), Color = red, StrokeWidth = 5 });
-doc.Add(new TextAnnotation { Position = new Point(confirm.X - 150, confirm.Bottom + 70), Text = "Click once, then wait", FontSize = 22, Color = red });
 doc.NotifyChanged();
+Call(editor, "SetTool", EditorTool.Select);
 canvas.Select(null);
 Shot("editor", editor);
 
-// The full colour picker on the arrow.
-var arrow = doc.Annotations.OfType<LineAnnotation>().First();
+// The full colour picker on the box round the button.
+var arrow = doc.Annotations.OfType<RectAnnotation>().First(r => r.Kind == RectKind.Rectangle);
 canvas.Select(arrow);
 Pump(200);
 var colourRow = editor.GetVisualDescendants().OfType<Button>().Last(b => b.Classes.Contains("swatch")).Parent!;
@@ -202,7 +201,7 @@ editor.Close();
 if (host.Ai.UnavailableReason(Snipium.Core.Ai.AiFeature.TextRecognition) is null)
 {
     var plain = host.OpenEditor(capture);
-    plain.Width = 1440;
+    plain.Width = 1600;
     plain.Height = 900;
     Pump(600);
     Field<EditorCanvas>(plain, "_canvas").Fit();

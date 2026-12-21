@@ -22,6 +22,11 @@ Numbering follows the usual three parts, `MAJOR.MINOR.PATCH`: PATCH for fixes on
 capability, MAJOR for a change that breaks an existing setup, such as settings that will not load
 or default shortcuts moving under someone who has learned them.
 
+## Unreleased
+
+- Speech bubbles no longer show a **Filled** box that did nothing; a bubble's colour is set under
+  **Bubble colour**.
+
 ## 0.1.0 — 20 December 2026
 
 The first release.

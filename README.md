@@ -16,7 +16,16 @@ only thing Snipium ever asks the internet is whether a newer version exists.
 [![CI](https://github.com/levinium/Snipium/actions/workflows/ci.yml/badge.svg)](https://github.com/levinium/Snipium/actions/workflows/ci.yml)
 [![Sponsor](https://img.shields.io/badge/sponsor-%E2%99%A5-0F7F8C)](https://github.com/sponsors/levinium)
 
-![A booking page in Snipium's editor, with numbered steps, a speech bubble, a highlighted total, a box and an arrow on the button, and the card number pixelated](docs/screenshots/editor.png)
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/select.png" alt="Dragging a box over a checkout page, with its size above it and the magnifier at the corner"></td>
+<td width="50%"><img src="docs/screenshots/editor.png" alt="The same capture in Snipium's editor, with numbered steps, a speech bubble, a box round the button and the card number pixelated"></td>
+</tr>
+<tr>
+<td align="center"><b>Press Print Screen and drag.</b></td>
+<td align="center"><b>Mark it up, then save or paste it.</b></td>
+</tr>
+</table>
 
 ## Download
 
@@ -135,8 +144,6 @@ A magnifier beside the pointer shows the pixels under it enlarged, with a crossh
 position, the size of the box so far and the colour under the pointer, so an edge can be hit
 exactly. Hover a window and it lights up: click to take just that window. Arrow keys nudge the
 box a pixel at a time; **Esc** cancels.
-
-![Dragging a box over part of a page, with the size above it and the magnifier showing the pixels and colour under the pointer](docs/screenshots/select.png)
 
 | Capture | Windows and Linux | Mac |
 | --- | --- | --- |

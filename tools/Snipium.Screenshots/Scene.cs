@@ -78,7 +78,7 @@ internal static class Desktop
         bar.Children.Add(buttons);
         bar.Children.Add(new TextBlock { Text = title, FontSize = 13, Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Foreground = new SolidColorBrush(Color.Parse("#E5E7EB")) });
 
-        var dock = new DockPanel { Background = new SolidColorBrush(Color.Parse("#1B1D21")) };
+        var dock = new DockPanel { Background = new SolidColorBrush(Color.Parse("#202328")) };
         DockPanel.SetDock(bar, Dock.Top);
         dock.Children.Add(bar);
         dock.Children.Add(body);
@@ -128,7 +128,7 @@ internal sealed class BookingPage : Border
 
     public BookingPage()
     {
-        Background = new SolidColorBrush(Color.Parse("#1B1D21"));
+        Background = new SolidColorBrush(Color.Parse("#202328"));
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,330"), Margin = new Thickness(40, 26, 32, 24) };
 
         var form = new StackPanel { Spacing = 10, Margin = new Thickness(0, 0, 36, 0) };

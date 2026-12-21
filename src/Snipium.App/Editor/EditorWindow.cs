@@ -388,7 +388,8 @@ internal sealed partial class EditorWindow : Window
             Label("Bubble colour");
             _props.Children.Add(SwatchRow(callout.FillColor, c => Apply(a => { if (a is CalloutAnnotation cc) cc.FillColor = c; }, () => { })));
         }
-        if (showFill)
+        // A bubble is always filled: its colour is the Bubble colour row above.
+        if (showFill && target is not CalloutAnnotation)
         {
             var filled = (target as RectAnnotation)?.Filled ?? _style.Filled;
             Toggle("Filled", filled, v => Apply(a => { if (a is RectAnnotation r) r.Filled = v; }, () => _style.Filled = v));
