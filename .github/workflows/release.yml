@@ -44,7 +44,9 @@ jobs:
           if [ ! -s notes.md ]; then echo "CHANGELOG.md has no section for ${version}." >&2; exit 1; fi
           printf '\n---\n\nUnsigned build: Windows SmartScreen and macOS Gatekeeper will warn before the first run (the [README](%s#download) says what to choose). Installed copies update themselves.\n' \
             "${REPO_URL}" >> notes.md
-          gh release create "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --title "Snipium ${version}" --notes-file notes.md
+          # A pre-release until every package is on it, so the README's
+          # releases/latest/download links never point at a release with no files yet.
+          gh release create "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --title "Snipium ${version}" --notes-file notes.md --prerelease
 
   package:
     name: Package ${{ matrix.rid }}
@@ -270,3 +272,10 @@ jobs:
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
             commit -m "Update lists for ${GITHUB_REF_NAME}" || exit 0
           git push origin updates
+
+      # Every package is uploaded and the update lists are out: now it's the release that
+      # "latest" points at.
+      - name: Make it the latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release edit "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --prerelease=false --latest
