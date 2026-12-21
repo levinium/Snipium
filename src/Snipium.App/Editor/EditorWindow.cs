@@ -44,6 +44,7 @@ internal sealed partial class EditorWindow : Window
     private bool _busy;
     private bool _allowClose;
     private bool _mergeChange;
+    private bool _pickingColor;
 
     public EditorWindow(AppHost host, PixelImage image, string? path, string? historyId)
     {
@@ -455,12 +456,57 @@ internal sealed partial class EditorWindow : Window
             b.Click += (_, _) => pick(color);
             wrap.Children.Add(b);
         }
-        var picker = new Avalonia.Controls.ColorView { Color = current, Width = 260, IsAlphaEnabled = true };
-        var more = new Button { Content = Ui.Icon(Symbol.Color, 14), Classes = { "swatch" }, Margin = new Thickness(0, 0, 6, 6), Flyout = new Flyout { Content = picker } };
-        ToolTip.SetTip(more, "Any colour");
-        picker.ColorChanged += (_, e) => pick(e.NewColor);
+        // The last swatch opens the full picker. It shows the colour in use when that isn't one
+        // of the palette's, so the panel always says what the colour is.
+        var custom = !Palette.Any(h => Color.Parse(h) == current);
+        var more = new Button
+        {
+            Classes = { "swatch" },
+            Margin = new Thickness(0, 0, 6, 6),
+            Background = custom ? new SolidColorBrush(current) : new ConicGradientBrush
+            {
+                GradientStops =
+                {
+                    new GradientStop(Color.Parse("#FF0000"), 0), new GradientStop(Color.Parse("#FFFF00"), 1 / 6.0),
+                    new GradientStop(Color.Parse("#00FF00"), 2 / 6.0), new GradientStop(Color.Parse("#00FFFF"), 3 / 6.0),
+                    new GradientStop(Color.Parse("#0000FF"), 4 / 6.0), new GradientStop(Color.Parse("#FF00FF"), 5 / 6.0),
+                    new GradientStop(Color.Parse("#FF0000"), 1),
+                },
+            },
+        };
+        if (custom) more.Classes.Add("on");
+        ToolTip.SetTip(more, custom ? $"{ColorChooser.Hex(current)}. Click for any colour." : "Any colour…");
+        more.Click += (_, _) => OpenColorPicker(wrap, current, pick);
         wrap.Children.Add(more);
         return wrap;
+    }
+
+    /// <summary>
+    /// The full colour picker beside the panel. Changes show on the picture as you drag, all of
+    /// them one undo step, and the panel is rebuilt only when the picker closes (rebuilding it
+    /// mid-drag would close the picker).
+    /// </summary>
+    private void OpenColorPicker(Control anchor, Color current, Action<Color> pick)
+    {
+        Flyout? flyout = null;
+        var picker = new ColorChooser(current, [.. Palette.Select(Color.Parse)], alpha: true,
+            eyedropper: () => { flyout?.Hide(); SetTool(EditorTool.Eyedropper); });
+        flyout = new Flyout { Content = picker, Placement = PlacementMode.LeftEdgeAlignedTop };
+        var first = true;
+        picker.ColorChanged += c =>
+        {
+            _pickingColor = true;
+            _mergeChange = !first;
+            try { pick(c); }
+            finally { _mergeChange = false; _pickingColor = false; }
+            first = false;
+        };
+        flyout.Closed += (_, _) =>
+        {
+            picker.RememberColor();
+            RefreshProperties();
+        };
+        flyout.ShowAt(anchor);
     }
 
     private void SetColor(Color color, string? message)
@@ -472,7 +518,7 @@ internal sealed partial class EditorWindow : Window
         }, () => _style.Color = color);
         if (message is not null) _status.Text = message;
         if (_canvas.Tool == EditorTool.Eyedropper) SetTool(EditorTool.Arrow);
-        RefreshProperties();
+        if (!_pickingColor) RefreshProperties();
     }
 
     /// <summary>Changes the selection (undoably) or, with nothing selected, the style for new markup.</summary>

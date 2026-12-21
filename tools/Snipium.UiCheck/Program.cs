@@ -214,6 +214,51 @@ if (hideButton?.Flyout is { } chooser)
     chooser.Hide();
 }
 
+// The colour picker: Photoshop-style square, hue strip and fields; one undo step per visit.
+{
+    var editorCanvas = (EditorCanvas)typeof(EditorWindow).GetField("_canvas", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(editor)!;
+    var target = doc.Annotations.First(a => a is LineAnnotation);
+    var targetIndex = doc.Annotations.IndexOf(target);
+    editorCanvas.Select(target);
+    Pump(200);
+    var before = target.Color;
+    var open = typeof(EditorWindow).GetMethod("OpenColorPicker", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+    var anchor = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(editor).OfType<Button>().Last(b => b.Classes.Contains("swatch")).Parent!;
+    var setColor = typeof(EditorWindow).GetMethod("SetColor", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+    open.Invoke(editor, [anchor, before, new Action<Color>(c => setColor.Invoke(editor, [c, null]))]);
+    Pump(300);
+    var chooserView = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(editor).OfType<ColorChooser>().FirstOrDefault();
+    Check(chooserView is not null, "the colour picker opens beside the panel");
+    if (chooserView is not null)
+    {
+        Shot("16-editor-color-picker", editor);
+        chooserView.SetHue(210);
+        chooserView.SetSaturationValue(0.8, 0.9);
+        Pump(100);
+        var picked = chooserView.Color;
+        Check(target.Color == picked && picked != before, $"dragging in the picker recolours the arrow live ({ColorChooser.Hex(picked)})");
+        Check(Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(editor).OfType<ColorChooser>().Any(), "the picker stays open while you pick");
+        var hexBox = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(chooserView).OfType<TextBox>().FirstOrDefault(t => t.MaxLength == 7);
+        Check(hexBox?.Text == ColorChooser.Hex(picked)[1..], $"hex field follows the colour ({hexBox?.Text})");
+        app.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark;
+        Shot("16b-editor-color-picker-dark", editor);
+        app.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Light;
+        foreach (var popup in Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(editor).OfType<Avalonia.Controls.Primitives.Popup>()) popup.IsOpen = false;
+        Pump(200);
+        doc.Undo();
+        Check(doc.Annotations[targetIndex].Color == before, "one undo puts the colour back, however much you dragged");
+    }
+    editorCanvas.Select(null);
+    Pump(100);
+    var frameBox = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(editor).OfType<CheckBox>().Where(c => c.Parent is Grid && c.Content is "Shadow" or "Rounded" or "Border" or "Padding").TakeLast(4).ToList();
+    if (frameBox.Count == 4)
+    {
+        var x = frameBox.Select(c => Math.Round(c.TranslatePoint(new Point(0, 0), editor)!.Value.X)).ToList();
+        Check(x[0] == x[2] && x[1] == x[3] && x[1] > x[0], $"frame options line up in two columns ({string.Join(", ", x)})");
+    }
+    else Check(false, $"frame options found ({frameBox.Count})");
+}
+
 // Dark theme editor.
 app.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark;
 typeof(EditorWindow).GetMethod("SetTool", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public)!.Invoke(editor, [EditorTool.Text]);

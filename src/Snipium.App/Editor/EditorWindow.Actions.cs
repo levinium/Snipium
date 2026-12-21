@@ -58,11 +58,14 @@ internal sealed partial class EditorWindow
 
         _props.Children.Add(new TextBlock { Text = "Frame", Classes = { "label" }, Margin = new Thickness(0, 6, 0, 0) });
         var f = _doc.Frame;
-        var frame = new WrapPanel();
+        // Two even columns, so the boxes line up whatever the width of their labels.
+        var frame = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*"), RowDefinitions = new RowDefinitions("Auto,Auto") };
         CheckBox Box(string text, bool on, Func<bool, FrameSettings> make)
         {
-            var c = new CheckBox { Content = text, IsChecked = on, Margin = new Thickness(0, 0, 12, 0) };
+            var c = new CheckBox { Content = text, IsChecked = on, MinWidth = 0 };
             c.IsCheckedChanged += (_, _) => _doc.SetFrame(make(c.IsChecked == true));
+            Grid.SetColumn(c, frame.Children.Count % 2);
+            Grid.SetRow(c, frame.Children.Count / 2);
             frame.Children.Add(c);
             return c;
         }
