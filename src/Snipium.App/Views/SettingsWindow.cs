@@ -30,6 +30,9 @@ internal sealed class SettingsWindow : Window
     private readonly Button _save;
     private readonly Button _discard;
     private readonly TextBlock _saveState = new() { VerticalAlignment = VerticalAlignment.Center, Classes = { "rowHint" } };
+    private readonly Border _saveBar;
+    private bool _justSaved;
+    private int _saveCount;
     private bool _closeConfirmed;
     private const double ControlWidth = 250;
     private readonly ContentControl _page = new();
@@ -98,11 +101,12 @@ internal sealed class SettingsWindow : Window
         _save.Margin = new Thickness(8, 0, 0, 0);
         barGrid.Children.Add(_discard);
         barGrid.Children.Add(_save);
-        var bar = new Border { Classes = { "savebar" }, Child = barGrid };
+        // Only there when there's something to save (and, briefly, to say it was saved).
+        _saveBar = new Border { Classes = { "savebar" }, Child = barGrid, IsVisible = false };
 
         var main = new DockPanel();
-        DockPanel.SetDock(bar, Dock.Bottom);
-        main.Children.Add(bar);
+        DockPanel.SetDock(_saveBar, Dock.Bottom);
+        main.Children.Add(_saveBar);
         main.Children.Add(_scroll);
 
         var root = new DockPanel();
@@ -140,17 +144,33 @@ internal sealed class SettingsWindow : Window
     private void UpdateSaveBar()
     {
         var dirty = IsDirty;
-        _save.IsEnabled = dirty;
-        _discard.IsEnabled = dirty;
-        _saveState.Text = dirty ? "You have unsaved changes." : "All changes saved.";
+        if (dirty) _justSaved = false;
+        _save.IsEnabled = _discard.IsEnabled = dirty;
+        _save.IsVisible = _discard.IsVisible = dirty;
+        _saveState.Text = dirty ? "You have unsaved changes." : "✓ Saved";
+        _saveBar.IsVisible = dirty || _justSaved;
     }
 
     internal void Save()
     {
         _host.ApplySettings(_s.Clone());
         _savedJson = _s.ToJson();
+        _justSaved = true;
+        _ = HideSavedNoteAsync(++_saveCount);
         UpdateSaveBar();
         if (_nav.SelectedIndex == 2) ShowPage(2);
+    }
+
+    /// <summary>Takes the "Saved" note away after a moment, unless another save came since.</summary>
+    private async Task HideSavedNoteAsync(int save)
+    {
+        await Task.Delay(TimeSpan.FromSeconds(2.5));
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            if (save != _saveCount || !_justSaved) return;
+            _justSaved = false;
+            UpdateSaveBar();
+        });
     }
 
     internal void Discard()

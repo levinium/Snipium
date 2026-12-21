@@ -296,16 +296,21 @@ app.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Light;
 var sField = typeof(SettingsWindow).GetField("_s", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
 var saveButton = (Button)typeof(SettingsWindow).GetField("_save", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(settings)!;
 var setHotkey = typeof(SettingsWindow).GetMethod("SetHotkey", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+var saveBar = (Border)typeof(SettingsWindow).GetField("_saveBar", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(settings)!;
+Check(!saveBar.IsVisible, "no save bar while nothing has changed");
 var liveBefore = host.Settings.Hotkeys[Snipium.Core.Hotkeys.CaptureAction.Region];
 setHotkey.Invoke(settings, [Snipium.Core.Hotkeys.CaptureAction.Region, ""]);
 Pump(200);
-Check(saveButton.IsEnabled && host.Settings.Hotkeys[Snipium.Core.Hotkeys.CaptureAction.Region] == liveBefore, "a cleared shortcut waits for Save");
+Check(saveButton.IsEnabled && saveBar.IsVisible && host.Settings.Hotkeys[Snipium.Core.Hotkeys.CaptureAction.Region] == liveBefore, "a cleared shortcut waits for Save, and the save bar appears");
 Shot("29-settings-unsaved", settings);
 settings.Discard();
-Check(!saveButton.IsEnabled && ((AppSettings)sField.GetValue(settings)!).Hotkeys[Snipium.Core.Hotkeys.CaptureAction.Region] == liveBefore, "Discard brings the shortcut back");
+Check(!saveButton.IsEnabled && !saveBar.IsVisible && ((AppSettings)sField.GetValue(settings)!).Hotkeys[Snipium.Core.Hotkeys.CaptureAction.Region] == liveBefore, "Discard brings the shortcut back and hides the save bar");
 ((AppSettings)sField.GetValue(settings)!).DelaySeconds = 7;
 settings.Save();
-Check(host.Settings.DelaySeconds == 7 && !saveButton.IsEnabled, "Save applies the change");
+Check(host.Settings.DelaySeconds == 7 && !saveButton.IsVisible && saveBar.IsVisible, "Save applies the change and says so briefly");
+Shot("29b-settings-saved", settings);
+Pump(2800);
+Check(!saveBar.IsVisible, "the saved note goes away by itself");
 settings.Close();
 
 // ---- History ----
