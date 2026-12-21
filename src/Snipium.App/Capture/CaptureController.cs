@@ -46,6 +46,7 @@ internal sealed class CaptureController(AppHost host)
             }
 
             if (action == CaptureAction.DelayedRegion) await CountdownAsync(Settings.DelaySeconds);
+            if (Settings.PlaySound && action != CaptureAction.TextRegion) Safe(host.Platform.Integration.PrepareCaptureSound);
 
             var locator = host.Platform.Windows;
             var wantsWindows = action is CaptureAction.Region or CaptureAction.DelayedRegion or CaptureAction.TextRegion or CaptureAction.LastRegion

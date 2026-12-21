@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Runtime.Versioning;
 using Microsoft.Win32;
@@ -99,30 +100,128 @@ internal sealed class WindowsOsIntegration : IOsIntegration
     }
 
     public void PlayCaptureSound() => ShutterPlayer.Play();
+
+    public void PrepareCaptureSound() => ShutterPlayer.Wake();
 }
 
-/// <summary>Plays the built-in shutter recording from memory (no file, and it works when the
-/// Windows sound scheme is muted or set to "No sounds").</summary>
+/// <summary>
+/// Plays the built-in shutter recording from memory (no file, and it works when the Windows
+/// sound scheme is muted or set to "No sounds").
+/// <para>
+/// Wireless and USB headsets put their audio link to sleep after a few seconds of quiet, and
+/// the first part of the next sound is lost while they wake: for a shutter that's the click
+/// itself. So a capture starts a long silent sound to wake the device and keep it awake while
+/// the user picks an area, and the shutter gets a short silent lead-in only when the device
+/// hasn't had time to wake (an instant capture, or the Settings "Hear it" button).
+/// </para>
+/// </summary>
 [SupportedOSPlatform("windows")]
 internal static unsafe class ShutterPlayer
 {
-    /// <summary>A pinned copy of the WAV. Pinned and static because PlaySound with SND_ASYNC
-    /// keeps reading it after the call returns: if the GC moved or freed it mid-play the result
-    /// would be noise or a crash.</summary>
-    private static readonly byte[] Wav = Pin(ShutterSound.Wav);
+    /// <summary>How long a sleeping audio device may take to start playing.</summary>
+    private const int WakeMs = 300;
 
-    public static void Play()
+    /// <summary>How long the silent sound keeps the device awake.</summary>
+    private const int AwakeMs = 20_000;
+
+    private static readonly Lock Gate = new();
+
+    /// <summary>16-bit mono PCM of the recording and its sample rate.</summary>
+    private static readonly (byte[] Pcm, int Rate) Shutter = ReadPcm(ShutterSound.Wav);
+
+    /// <summary>The shutter with no lead-in. Pinned and static because PlaySound with SND_ASYNC
+    /// keeps reading the buffer after the call returns: if the GC moved or freed it mid-play the
+    /// result would be noise or a crash.</summary>
+    private static readonly byte[] Wav = MakeWav(Shutter.Pcm, Shutter.Rate, 0);
+
+    /// <summary>Silence, as 8-bit mono 8 kHz, long enough to cover picking an area.</summary>
+    private static readonly byte[] Silence = MakeSilence(AwakeMs);
+
+    /// <summary>The buffer playing now, held so it outlives the asynchronous play.</summary>
+    private static byte[]? _playing;
+    private static long _wokenAt;
+
+    /// <summary>Starts the silent sound that wakes the audio device ahead of the shutter.</summary>
+    public static void Wake()
     {
-        fixed (byte* p = Wav)
+        lock (Gate)
         {
-            Winmm.PlaySound(p, 0, Winmm.SND_MEMORY | Winmm.SND_ASYNC | Winmm.SND_NODEFAULT);
+            Start(Silence);
+            _wokenAt = Stopwatch.GetTimestamp();
         }
     }
 
-    private static byte[] Pin(byte[] source)
+    public static void Play()
     {
-        var pinned = GC.AllocateArray<byte>(source.Length, pinned: true);
-        source.CopyTo(pinned, 0);
-        return pinned;
+        lock (Gate)
+        {
+            var sinceWake = _wokenAt == 0 ? double.MaxValue : Stopwatch.GetElapsedTime(_wokenAt).TotalMilliseconds;
+            var leadIn = sinceWake > AwakeMs ? WakeMs : Math.Max(0, WakeMs - (int)sinceWake);
+            Start(leadIn == 0 ? Wav : MakeWav(Shutter.Pcm, Shutter.Rate, leadIn));
+            _wokenAt = 0;
+        }
+    }
+
+    private static void Start(byte[] wav)
+    {
+        // A new PlaySound stops the one before, so the old buffer can be let go after this call.
+        fixed (byte* p = wav)
+        {
+            Winmm.PlaySound(p, 0, Winmm.SND_MEMORY | Winmm.SND_ASYNC | Winmm.SND_NODEFAULT);
+        }
+        _playing = wav;
+    }
+
+    /// <summary>The samples of a 16-bit mono PCM WAV, found by walking its chunks.</summary>
+    internal static (byte[] Pcm, int Rate) ReadPcm(byte[] wav)
+    {
+        var span = wav.AsSpan();
+        var rate = 44100;
+        for (var at = 12; at + 8 <= span.Length;)
+        {
+            var id = span.Slice(at, 4);
+            var size = BinaryPrimitives.ReadInt32LittleEndian(span[(at + 4)..]);
+            if (id.SequenceEqual("fmt "u8)) rate = BinaryPrimitives.ReadInt32LittleEndian(span[(at + 12)..]);
+            if (id.SequenceEqual("data"u8)) return (span.Slice(at + 8, Math.Min(size, span.Length - at - 8)).ToArray(), rate);
+            at += 8 + size + (size & 1);
+        }
+        throw new InvalidDataException("The shutter sound has no audio data.");
+    }
+
+    /// <summary>A pinned 16-bit mono WAV of <paramref name="pcm"/> after <paramref name="leadInMs"/> of silence.</summary>
+    internal static byte[] MakeWav(byte[] pcm, int rate, int leadInMs)
+    {
+        var lead = rate * leadInMs / 1000 * 2;
+        var wav = Header(rate, 16, lead + pcm.Length);
+        pcm.CopyTo(wav, 44 + lead);
+        return wav;
+    }
+
+    private static byte[] MakeSilence(int ms)
+    {
+        const int rate = 8000;
+        var length = rate * ms / 1000;
+        var wav = Header(rate, 8, length);
+        wav.AsSpan(44).Fill(0x80); // 8-bit PCM is unsigned: 128 is silence
+        return wav;
+    }
+
+    private static byte[] Header(int rate, int bits, int dataBytes)
+    {
+        var wav = GC.AllocateArray<byte>(44 + dataBytes, pinned: true);
+        var span = wav.AsSpan();
+        "RIFF"u8.CopyTo(span);
+        BinaryPrimitives.WriteInt32LittleEndian(span[4..], 36 + dataBytes);
+        "WAVEfmt "u8.CopyTo(span[8..]);
+        BinaryPrimitives.WriteInt32LittleEndian(span[16..], 16);
+        BinaryPrimitives.WriteInt16LittleEndian(span[20..], 1);                    // PCM
+        BinaryPrimitives.WriteInt16LittleEndian(span[22..], 1);                    // mono
+        BinaryPrimitives.WriteInt32LittleEndian(span[24..], rate);
+        BinaryPrimitives.WriteInt32LittleEndian(span[28..], rate * bits / 8);
+        BinaryPrimitives.WriteInt16LittleEndian(span[32..], (short)(bits / 8));
+        BinaryPrimitives.WriteInt16LittleEndian(span[34..], (short)bits);
+        "data"u8.CopyTo(span[36..]);
+        BinaryPrimitives.WriteInt32LittleEndian(span[40..], dataBytes);
+        return wav;
     }
 }

@@ -109,4 +109,8 @@ public interface IOsIntegration
 
     /// <summary>Plays the built-in shutter recording (<see cref="ShutterSound"/>); silent where no audio player exists.</summary>
     void PlayCaptureSound() { }
+
+    /// <summary>Called as a capture starts, before <see cref="PlayCaptureSound"/>: wakes an audio
+    /// device that sleeps when idle (wireless headsets) so the start of the shutter isn't lost.</summary>
+    void PrepareCaptureSound() { }
 }

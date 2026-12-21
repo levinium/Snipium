@@ -382,6 +382,22 @@ toast.Close();
     var ms = (wav.Length - 44) / 2 * 1000 / 44100;
     Check(wav.AsSpan(0, 4).SequenceEqual("RIFF"u8) && ms is > 250 and < 500 && peak is > 20000 and < 24000,
         $"shutter sound is the recorded press, {ms} ms, not clipped (peak {peak})");
+
+    // Windows: the copy with a silent lead-in, for a headset that's still waking up.
+    if (OperatingSystem.IsWindows() && Type.GetType("Snipium.Platform.Windows.ShutterPlayer, Snipium.Platform.Windows") is { } player)
+    {
+        const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static;
+        var (pcm, rate) = ((byte[], int))player.GetMethod("ReadPcm", flags)!.Invoke(null, [wav])!;
+        var lead = (byte[])player.GetMethod("MakeWav", flags)!.Invoke(null, [pcm, rate, 300])!;
+        File.WriteAllBytes(Path.Combine(output, "41-shutter-lead-in.wav"), lead);
+        var silent = rate * 300 / 1000 * 2;
+        Check(rate == 44100 && pcm.Length == wav.Length - 44
+              && lead.Length == 44 + silent + pcm.Length
+              && lead.AsSpan(44, silent).IndexOfAnyExcept((byte)0) < 0
+              && lead.AsSpan(44 + silent).SequenceEqual(pcm)
+              && lead.AsSpan(0, 44).SequenceEqual(((byte[])player.GetMethod("MakeWav", flags)!.Invoke(null, [pcm, rate, 300])!).AsSpan(0, 44)),
+            "shutter with a 300 ms lead-in is the same sound after 300 ms of silence");
+    }
 }
 
 Console.WriteLine(failures.Count == 0 ? "ALL PASSED" : $"{failures.Count} FAILED");
