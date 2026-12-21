@@ -7,6 +7,39 @@ public enum ThemeChoice { System, Light, Dark }
 
 public enum ImageFormat { Png, Jpeg, WebP, Bmp }
 
+/// <summary>Where the pixel magnifier sits while selecting.</summary>
+public enum MagnifierStyle
+{
+    /// <summary>A lens centred on the pointer, magnifying exactly what it's on (the default).</summary>
+    Lens,
+    /// <summary>Beside the pointer, touching it, flipping away from the screen's edges.</summary>
+    Beside,
+    Off,
+}
+
+public enum MagnifierShape { Round, Square }
+
+public enum MagnifierSize { Small, Medium, Large }
+
+/// <summary>The colour of the magnifier's ring, the crosshair and the little labels.</summary>
+public enum OverlayColour
+{
+    /// <summary>Light on dark with the dark theme, dark on light with the light theme.</summary>
+    Theme,
+    Accent,
+    White,
+    Black,
+}
+
+public enum CrosshairStyle
+{
+    /// <summary>Lines across the whole screen through the pointer.</summary>
+    Full,
+    /// <summary>Short arms round the pointer only.</summary>
+    Short,
+    Off,
+}
+
 /// <summary>What happens the moment an area has been captured.</summary>
 public enum AfterCapture
 {
@@ -28,10 +61,30 @@ public sealed class AppSettings
     public AfterCapture AfterCapture { get; set; } = AfterCapture.ShowPreview;
     /// <summary>Copy to the clipboard as well, whatever AfterCapture says (Greenshot-style).</summary>
     public bool AlwaysCopyToClipboard { get; set; } = true;
-    public bool ShowMagnifier { get; set; } = true;
+    public MagnifierStyle Magnifier { get; set; } = MagnifierStyle.Lens;
+    public MagnifierShape MagnifierShape { get; set; } = MagnifierShape.Round;
+    public MagnifierSize MagnifierSize { get; set; } = MagnifierSize.Medium;
     /// <summary>Magnifier zoom factor: how many screen pixels each captured pixel becomes.</summary>
     public int MagnifierZoom { get; set; } = 8;
-    public bool ShowCrosshair { get; set; } = true;
+    public OverlayColour OverlayColour { get; set; } = OverlayColour.Theme;
+    public CrosshairStyle Crosshair { get; set; } = CrosshairStyle.Full;
+    /// <summary>The pointer's X and Y in tags at the screen's bottom and left edges.</summary>
+    public bool ShowPositionTags { get; set; } = true;
+
+    /// <summary>Settings files from 0.1 had on/off switches; "off" carries over. Never written.</summary>
+    [JsonPropertyName("ShowMagnifier"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? LegacyShowMagnifier
+    {
+        get => null;
+        set { if (value == false) Magnifier = MagnifierStyle.Off; }
+    }
+
+    [JsonPropertyName("ShowCrosshair"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? LegacyShowCrosshair
+    {
+        get => null;
+        set { if (value == false) Crosshair = CrosshairStyle.Off; }
+    }
     public bool IncludeCursor { get; set; }
     public bool PlaySound { get; set; } = true;
     public int DelaySeconds { get; set; } = 3;

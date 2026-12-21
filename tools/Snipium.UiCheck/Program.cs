@@ -4,6 +4,7 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using SkiaSharp;
 using Snipium.App;
 using Snipium.App.Capture;
@@ -117,6 +118,80 @@ using (var session = new OverlaySession(snapshot, [], OverlayPurpose.Text))
     Shot("03-overlay-text-corner", win);
     session.PickColor();
     Check(session.Result.Result?.PickedColor is { Length: 7 }, "C picks the colour under the pointer");
+    win.Close();
+}
+
+// ---- Magnifier and crosshair styles ----
+{
+    var look = host.Settings.Clone();
+    look.OverlayColour = OverlayColour.White;
+    using var session = new OverlaySession(snapshot, [], OverlayPurpose.Image);
+    var view = new OverlayView(session, look, new PixelPoint(0, 0), 1);
+    var win = new Window { Width = 1600, Height = 900, Content = view };
+    win.Show();
+    session.MoveCursor(700, 400);
+    PixelImage Grab(string? name = null)
+    {
+        view.InvalidateVisual();
+        Pump(300);
+        using var frame = win.CaptureRenderedFrame()!;
+        var image = ImageIO.FromBitmap(frame);
+        if (name is not null) File.WriteAllBytes(Path.Combine(output, name + ".png"), ImageIO.Encode(image, ImageFormat.Png));
+        return image;
+    }
+    static int Brightness(uint argb) => (int)(((argb >> 16) & 0xFF) + ((argb >> 8) & 0xFF) + (argb & 0xFF)) / 3;
+    static int Differences(PixelImage a, PixelImage b, PixelRect area)
+    {
+        var n = 0;
+        for (var y = area.Y; y < area.Bottom; y++)
+            for (var x = area.X; x < area.Right; x++)
+                if (a.GetArgb(x, y) != b.GetArgb(x, y)) n++;
+        return n;
+    }
+
+    var lens = Grab("04-overlay-lens");
+    Check(lens.GetArgb(700, 400) == desktop.GetArgb(700, 400), "the lens shows the pointer's own pixel at the pointer, undimmed");
+    // Medium lens: 140 across, so its ring passes 70 px right of the pointer.
+    var ring = Enumerable.Range(768, 5).Max(x => Brightness(lens.GetArgb(x, 400)));
+    Check(ring > 225, $"the lens has a ring in the chosen colour (brightest {ring})");
+    Check(Brightness(lens.GetArgb(200, 400)) > 200, "the crosshair runs across the screen");
+
+    look.Magnifier = MagnifierStyle.Off;
+    var off = Grab();
+    Check(Differences(lens, off, new PixelRect(640, 340, 120, 120)) > 2000, "turning the magnifier off takes the lens away");
+
+    look.Magnifier = MagnifierStyle.Beside;
+    look.MagnifierShape = MagnifierShape.Square;
+    var beside = Grab("05-overlay-beside-square");
+    Check(Differences(beside, off, new PixelRect(720, 420, 120, 120)) > 2000, "beside the pointer: the magnifier sits below-right");
+    Check(Differences(beside, off, new PixelRect(600, 300, 80, 80)) < 50, "beside the pointer: nothing covers the page above-left");
+
+    look.Magnifier = MagnifierStyle.Lens;
+    look.Crosshair = CrosshairStyle.Short;
+    var shortCross = Grab();
+    Check(Brightness(shortCross.GetArgb(200, 400)) < 200 && Brightness(shortCross.GetArgb(700 - 70 - 10, 400)) > 200,
+        "a short crosshair stops near the lens");
+    look.Crosshair = CrosshairStyle.Off;
+    var noCross = Grab();
+    Check(Brightness(noCross.GetArgb(700 - 70 - 10, 400)) < 200, "the crosshair can be turned off");
+
+    look.ShowPositionTags = false;
+    var noTags = Grab();
+    Check(Differences(noCross, noTags, new PixelRect(0, 380, 60, 40)) > 100, "position tags show Y at the left edge");
+    Check(Differences(noCross, noTags, new PixelRect(670, 860, 60, 40)) > 100, "position tags show X at the bottom edge");
+
+    look.Crosshair = CrosshairStyle.Full;
+    look.ShowPositionTags = true;
+    look.OverlayColour = OverlayColour.Theme;
+    look.Magnifier = MagnifierStyle.Lens;
+    look.MagnifierShape = MagnifierShape.Round;
+    session.MoveCursor(1160, 290); // an edge of the dashboard's chart
+    app.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark;
+    Grab("04b-overlay-lens-dark");
+    app.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Light;
+    look.MagnifierSize = MagnifierSize.Large;
+    session.MoveCursor(1560, 880); // the corner: the label flips above the lens
+    Grab("06-overlay-lens-corner");
     win.Close();
 }
 
@@ -311,6 +386,35 @@ Check(host.Settings.DelaySeconds == 7 && !saveButton.IsVisible && saveBar.IsVisi
 Shot("29b-settings-saved", settings);
 Pump(2800);
 Check(!saveBar.IsVisible, "the saved note goes away by itself");
+// The magnifier section: a live preview that follows the choices.
+{
+    settings.SelectPage(1);
+    Pump(300);
+    var lookPreview = settings.GetVisualDescendants().OfType<OverlayPreview>().FirstOrDefault();
+    Check(lookPreview is not null, "Settings has a live preview of the magnifier");
+    if (lookPreview is not null)
+    {
+        lookPreview.BringIntoView();
+        Shot("29c-settings-magnifier", settings);
+        PixelImage Render()
+        {
+            Pump(200);
+            var target = new Avalonia.Media.Imaging.RenderTargetBitmap(new PixelSize(OverlayPreview.PreviewWidth, OverlayPreview.PreviewHeight));
+            target.Render(lookPreview);
+            return ImageIO.FromBitmap(target);
+        }
+        var before = Render();
+        var combo = settings.GetVisualDescendants().OfType<ComboBox>()
+            .First(c => c.ItemsSource is IEnumerable<string> items && items.Contains("On the pointer"));
+        combo.SelectedIndex = 1;
+        var after = Render();
+        var changed = 0;
+        for (var i = 0; i < before.Pixels.Length; i += 4) if (before.Pixels[i] != after.Pixels[i]) changed++;
+        Check(changed > 1000, "choosing 'Beside the pointer' redraws the preview");
+        Check(((AppSettings)sField.GetValue(settings)!).Magnifier == MagnifierStyle.Beside, "the choice is kept for saving");
+        settings.Discard();
+    }
+}
 settings.Close();
 
 // ---- History ----

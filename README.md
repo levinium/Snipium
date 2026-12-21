@@ -17,7 +17,7 @@ only thing Snipium ever asks the internet is whether a newer version exists.
 [![Sponsor](https://img.shields.io/badge/sponsor-%E2%99%A5-0F7F8C)](https://github.com/sponsors/levinium)
 
 <p align="center"><b>Press Print Screen and drag…</b><br>
-<img src="docs/screenshots/select.png" alt="Dragging a box over a blog post, with its size at the corner and the magnifier beside the pointer"></p>
+<img src="docs/screenshots/select.png" alt="Dragging a box over a blog post, with a magnifying lens on the pointer showing the corner of a chart bar, its size and colour under it, and a crosshair with X and Y tags"></p>
 
 <p align="center"><b>…then point things out, and paste it anywhere.</b><br>
 <img src="docs/screenshots/editor.png" alt="The same blog post in Snipium's editor, with a red box round a sentence, a speech bubble asking about it, and a red arrow and label pointing at a bar in a chart"></p>
@@ -135,9 +135,11 @@ photo of their screen, helps just as much.
 ### Print Screen, then drag
 
 Press **Print Screen** and the screen freezes under a dim layer. Drag a box over what you want.
-A magnifier beside the pointer shows the pixels under it enlarged, with a crosshair, the
-position, the size of the box so far and the colour under the pointer, so an edge can be hit
-exactly. Hover a window and it lights up: click to take just that window. Arrow keys nudge the
+A lens on the pointer shows the pixels under it enlarged, with the size of the box so far and
+the colour under the pointer beneath it, and a crosshair with the X and Y at the screen's
+edges, so an edge can be hit exactly. Prefer the magnifier beside the pointer, square, bigger,
+or in another colour? **Settings > Capture > Magnifier and crosshair** has a live preview.
+Hover a window and it lights up: click to take just that window. Arrow keys nudge the
 box a pixel at a time; **Esc** cancels.
 
 | Capture | Windows and Linux | Mac |

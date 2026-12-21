@@ -38,7 +38,12 @@ internal sealed class OverlayWindow : Window
         _view = new OverlayView(session, settings, new PixelPoint(desktopRect.X, desktopRect.Y), pixelsPerUnit) { Focusable = true };
         Content = _view;
 
-        _view.PointerMoved += (_, e) => Move(e.GetPosition(_view));
+        _view.PointerMoved += (_, e) =>
+        {
+            var p = e.GetPosition(_view);
+            _view.NotePointerMove(p);
+            Move(p);
+        };
         _view.PointerPressed += OnPressed;
         _view.PointerReleased += (_, e) =>
         {

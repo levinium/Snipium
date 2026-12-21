@@ -88,8 +88,8 @@ app.RequestedThemeVariant = ThemeVariant.Dark;
 // ---- The README's opening pair: dragging out an article, then the same article marked up ----
 {
     const int PageW = 780, PageH = 470, Bar = 36;
-    // Wallpaper round the window, with room on the right for the magnifier.
-    const int Left = 36, Top = 32, Right = 250, Bottom = 32;
+    // A thin edge of wallpaper round the window.
+    const int Left = 32, Top = 28, Right = 32, Bottom = 28;
     var deskW = Left + PageW + Right;
     var deskH = Top + Bar + PageH + Bottom;
     var winRect = new PixelRect(Left, Top, PageW, Bar + PageH);
@@ -116,9 +116,10 @@ app.RequestedThemeVariant = ThemeVariant.Dark;
         var view = new OverlayView(session, host.Settings, new PixelPoint(0, 0), 1);
         var win = new Window { Width = deskW, Height = deskH, Content = view };
         win.Show();
-        session.MoveCursor(pageRect.X, pageRect.Y);
+        // Mid-drag, the pointer on the top corner of the tall bar: the lens has an edge to show.
+        session.MoveCursor(pageRect.X + 20, pageRect.Y + 18);
         session.BeginDrag();
-        session.MoveCursor(pageRect.Right - 1, pageRect.Bottom - 1);
+        session.MoveCursor(pageRect.X + (int)bar.Right - 1, pageRect.Y + (int)bar.Y);
         Shot("select", win);
         session.EndDrag();
         win.Close();

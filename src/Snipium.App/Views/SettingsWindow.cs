@@ -124,7 +124,11 @@ internal sealed class SettingsWindow : Window
 
         _nav.SelectedIndex = 0;
         host.Updater.StateChanged += OnUpdaterChanged;
-        Closed += (_, _) => host.Updater.StateChanged -= OnUpdaterChanged;
+        Closed += (_, _) =>
+        {
+            host.Updater.StateChanged -= OnUpdaterChanged;
+            _overlayPreview?.Dispose();
+        };
     }
 
     private void OnUpdaterChanged(object? sender, EventArgs e)
@@ -137,6 +141,7 @@ internal sealed class SettingsWindow : Window
     /// <summary>A setting was changed (not yet saved).</summary>
     private void Commit()
     {
+        _overlayPreview?.Refresh();
         UpdateDependents();
         UpdateSaveBar();
     }
@@ -456,16 +461,44 @@ internal sealed class SettingsWindow : Window
         Row(after, "Shutter sound", "A camera click when a capture is taken.", Buttons(listen, sound), Symbol.Speaker2);
 
         var select = Group(page, "Selecting an area");
-        Toggle(select, "Magnifier", "Zoomed pixels beside the pointer, with position, size and colour.",
-            _s.ShowMagnifier, v => _s.ShowMagnifier = v, Symbol.ZoomIn);
-        NumberChoice(select, "Magnifier zoom", "How much bigger the magnifier shows pixels.", [4, 6, 8, 10, 12, 16], _s.MagnifierZoom,
-            v => $"{v}× bigger", v => _s.MagnifierZoom = v, Symbol.ZoomFit, () => _s.ShowMagnifier);
-        Toggle(select, "Crosshair", "Lines across the screen through the pointer.", _s.ShowCrosshair, v => _s.ShowCrosshair = v, Symbol.Add);
         Toggle(select, "Highlight windows", _host.Platform.Windows.IsSupported ? "Point at a window and click to capture just that window." : "Not available on this desktop.",
             _s.DetectWindows, v => _s.DetectWindows = v, Symbol.Window, () => _host.Platform.Windows.IsSupported);
         Toggle(select, "Include the mouse pointer", null, _s.IncludeCursor, v => _s.IncludeCursor = v, Symbol.CursorClick);
         NumberChoice(select, "Delayed capture waits", "Time to open a menu or hover something first.", [1, 2, 3, 5, 10, 15, 30], _s.DelaySeconds,
             v => Plural(v, "second", "seconds"), v => _s.DelaySeconds = v, Symbol.HourglassHalf);
+
+        // Most people keep these as they are; the preview shows each change as it's made.
+        var look = Group(page, "Magnifier and crosshair");
+        _overlayPreview?.Dispose();
+        _overlayPreview = new OverlayPreview(_s);
+        var preview = new StackPanel { Spacing = 8, Margin = new Thickness(16, 14) };
+        preview.Children.Add(_overlayPreview);
+        preview.Children.Add(new TextBlock { Text = "Move the pointer over the preview to try it.", Classes = { "rowHint" }, HorizontalAlignment = HorizontalAlignment.Center });
+        AddRow(look, preview);
+        bool HasMagnifier() => _s.Magnifier != MagnifierStyle.Off;
+        Choice(look, "Magnifier", "Zoomed pixels for lining up an edge exactly.", [
+            (MagnifierStyle.Lens, "On the pointer"),
+            (MagnifierStyle.Beside, "Beside the pointer"),
+            (MagnifierStyle.Off, "Off"),
+        ], _s.Magnifier, v => _s.Magnifier = v, Symbol.ZoomIn);
+        Choice(look, "Shape", null, [(MagnifierShape.Round, "Round"), (MagnifierShape.Square, "Square")],
+            _s.MagnifierShape, v => _s.MagnifierShape = v, Symbol.Circle, HasMagnifier);
+        Choice(look, "Size", null, [(MagnifierSize.Small, "Small"), (MagnifierSize.Medium, "Medium"), (MagnifierSize.Large, "Large")],
+            _s.MagnifierSize, v => _s.MagnifierSize = v, Symbol.ArrowMaximize, HasMagnifier);
+        NumberChoice(look, "Zoom", "How much bigger it shows each pixel.", [4, 6, 8, 10, 12, 16], _s.MagnifierZoom,
+            v => $"{v}× bigger", v => _s.MagnifierZoom = v, Symbol.ZoomFit, HasMagnifier);
+        Choice(look, "Crosshair", null, [
+            (CrosshairStyle.Full, "Across the screen"),
+            (CrosshairStyle.Short, "Short, round the pointer"),
+            (CrosshairStyle.Off, "Off"),
+        ], _s.Crosshair, v => _s.Crosshair = v, Symbol.Add);
+        Toggle(look, "Position tags", "The pointer's X and Y at the screen's edges.", _s.ShowPositionTags, v => _s.ShowPositionTags = v, Symbol.LineHorizontal1);
+        Choice(look, "Colour", "For the magnifier's ring, the crosshair and the labels.", [
+            (OverlayColour.Theme, "Match the theme"),
+            (OverlayColour.Accent, "Accent colour"),
+            (OverlayColour.White, "White"),
+            (OverlayColour.Black, "Black"),
+        ], _s.OverlayColour, v => _s.OverlayColour = v, Symbol.Color);
     }
 
     private void Shortcuts(Panel page)
@@ -541,6 +574,7 @@ internal sealed class SettingsWindow : Window
     }
 
     private TextBlock? _hotkeyProblems;
+    private OverlayPreview? _overlayPreview;
 
     private static void Slot(Button b, bool on)
     {
