@@ -2,6 +2,24 @@
   "Assets": [
     {
       "PackageId": "Snipium",
+      "Version": "0.2.0",
+      "Type": "Full",
+      "FileName": "Snipium-0.2.0-linux-x64-full.nupkg",
+      "SHA1": "627F227B14B82C0870326504E2AAC4C96841FD01",
+      "SHA256": "8AF2E1339CFB11B71BD96B1A9877EE427E3471EAD177C25FA6FAC646386BCFCA",
+      "Size": 432731882
+    },
+    {
+      "PackageId": "Snipium",
+      "Version": "0.2.0",
+      "Type": "Delta",
+      "FileName": "Snipium-0.2.0-linux-x64-delta.nupkg",
+      "SHA1": "B5F3E13E0A9049895017241DB30088F284289ABB",
+      "SHA256": "D208238665B69CBCD598BB7EFA2F82D1029EFDFC1D0D570662ECE8A6A11A074B",
+      "Size": 453679
+    },
+    {
+      "PackageId": "Snipium",
       "Version": "0.1.0",
       "Type": "Full",
       "FileName": "Snipium-0.1.0-linux-x64-full.nupkg",

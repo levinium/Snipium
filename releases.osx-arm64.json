@@ -2,6 +2,24 @@
   "Assets": [
     {
       "PackageId": "Snipium",
+      "Version": "0.2.0",
+      "Type": "Full",
+      "FileName": "Snipium-0.2.0-osx-arm64-full.nupkg",
+      "SHA1": "B717896F1B638348C869F1F59421DC61F15F3025",
+      "SHA256": "E5D51B1D14D0B032066BF3F1FEE36FBB6CC2DE4719D44EA9618308D7B9CBE16E",
+      "Size": 434836630
+    },
+    {
+      "PackageId": "Snipium",
+      "Version": "0.2.0",
+      "Type": "Delta",
+      "FileName": "Snipium-0.2.0-osx-arm64-delta.nupkg",
+      "SHA1": "580901B5A542F7DC8A0B1BC5918771D689247335",
+      "SHA256": "BA55626867BAF6B5E762ABB117D30D44F86C130661CD063CA7B68213B2FB8278",
+      "Size": 196189
+    },
+    {
+      "PackageId": "Snipium",
       "Version": "0.1.0",
       "Type": "Full",
       "FileName": "Snipium-0.1.0-osx-arm64-full.nupkg",

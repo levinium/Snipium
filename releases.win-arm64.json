@@ -2,6 +2,24 @@
   "Assets": [
     {
       "PackageId": "Snipium",
+      "Version": "0.2.0",
+      "Type": "Full",
+      "FileName": "Snipium-0.2.0-win-arm64-full.nupkg",
+      "SHA1": "33E2A191CAE5484D421E7FE7A69519BDF653EC3E",
+      "SHA256": "DF277F9F2A39A825EC59ED51C855FDA168B4B32AA5D954E3CAEB2ABAAD96C593",
+      "Size": 427516112
+    },
+    {
+      "PackageId": "Snipium",
+      "Version": "0.2.0",
+      "Type": "Delta",
+      "FileName": "Snipium-0.2.0-win-arm64-delta.nupkg",
+      "SHA1": "C89A4755910737C481AF75B4BB24666E7F81A217",
+      "SHA256": "D91523AF0038D93683298EEFEFD40B0EF6298D850EFB4A9908D139B8A8495990",
+      "Size": 200125
+    },
+    {
+      "PackageId": "Snipium",
       "Version": "0.1.0",
       "Type": "Full",
       "FileName": "Snipium-0.1.0-win-arm64-full.nupkg",
