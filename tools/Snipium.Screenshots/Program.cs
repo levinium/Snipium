@@ -82,7 +82,8 @@ object? Call(object owner, string name, params object?[] args) =>
 var app = (App)Application.Current!;
 var host = new AppHost(app, null, new ShowcasePlatform());
 app.Host = host;
-app.RequestedThemeVariant = ThemeVariant.Light;
+// Dark by default; one shot shows the light theme.
+app.RequestedThemeVariant = ThemeVariant.Dark;
 
 // ---- The made-up desktop ----
 const int DeskW = 1600, DeskH = 900;
@@ -190,11 +191,11 @@ doc.Undo();
 canvas.Select(null);
 
 // Dark theme, with the speech bubble picked.
-app.RequestedThemeVariant = ThemeVariant.Dark;
-canvas.Select(doc.Annotations.OfType<CalloutAnnotation>().First());
-Shot("dark", editor);
-canvas.Select(null);
 app.RequestedThemeVariant = ThemeVariant.Light;
+canvas.Select(doc.Annotations.OfType<CalloutAnnotation>().First());
+Shot("light", editor);
+canvas.Select(null);
+app.RequestedThemeVariant = ThemeVariant.Dark;
 editor.Close();
 
 // ---- Hide personal info (needs the AI models in the build output) ----
@@ -242,7 +243,7 @@ else Console.WriteLine("  (no AI models in the build: hide-personal-info.png ski
     var menuWin = new Window
     {
         SizeToContent = SizeToContent.WidthAndHeight,
-        Content = new Border { Padding = new Thickness(4), Child = menu, BorderThickness = new Thickness(1), BorderBrush = new SolidColorBrush(Color.Parse("#D6D6D6")) },
+        Content = new Border { Padding = new Thickness(4), Child = menu, Background = new SolidColorBrush(Color.Parse("#2B2D31")), BorderThickness = new Thickness(1), BorderBrush = new SolidColorBrush(Color.Parse("#3A3A3A")) },
     };
     menuWin.Show();
     var menuImage = Frame(menuWin);

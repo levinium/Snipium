@@ -188,12 +188,12 @@ pixels when you save or copy, so what was under them is gone from the file, not 
 <table>
 <tr>
 <td width="50%"><img src="docs/screenshots/color-picker.png" alt="The colour picker open beside the editor's colour swatches, with a saturation square, hue and opacity strips, and HSB, RGB and hex fields"></td>
-<td width="50%"><img src="docs/screenshots/dark.png" alt="The editor in the dark theme with a speech bubble selected"></td>
+<td width="50%"><img src="docs/screenshots/light.png" alt="The editor in the light theme with a speech bubble selected"></td>
 </tr>
 <tr>
 <td>Pick any colour the way you would in a design tool: drag in the square, type a hex code or
 the RGB values, set the opacity, or take one from the picture with the eyedropper.</td>
-<td>Light and dark, following your system or your choice.</td>
+<td>Dark or light, following your system or your choice.</td>
 </tr>
 </table>
 

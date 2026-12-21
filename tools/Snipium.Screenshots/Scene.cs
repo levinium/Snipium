@@ -40,7 +40,7 @@ internal static class Desktop
         {
             Width = 1600,
             Height = 48,
-            Background = new SolidColorBrush(Color.FromArgb(0xE6, 0xF3, 0xF4, 0xF6)),
+            Background = new SolidColorBrush(Color.FromArgb(0xE6, 0x1C, 0x1F, 0x24)),
             Child = new StackPanel
             {
                 Orientation = Orientation.Horizontal,
@@ -51,7 +51,7 @@ internal static class Desktop
             },
         };
         canvas.Children.Add(Place(taskbar, 0, 900 - 48));
-        var clock = new TextBlock { Text = "10:42", FontSize = 13, Foreground = new SolidColorBrush(Color.Parse("#1F2937")) };
+        var clock = new TextBlock { Text = "10:42", FontSize = 13, Foreground = new SolidColorBrush(Color.Parse("#E5E7EB")) };
         canvas.Children.Add(Place(clock, 1540, 900 - 33));
         return canvas;
     }
