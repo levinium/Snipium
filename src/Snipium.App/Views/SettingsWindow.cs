@@ -492,6 +492,8 @@ internal sealed class SettingsWindow : Window
             (CrosshairStyle.Short, "Short, round the pointer"),
             (CrosshairStyle.Off, "Off"),
         ], _s.Crosshair, v => _s.Crosshair = v, Symbol.Add);
+        Toggle(look, "Crosshair in the magnifier", "Lines through the magnified pixels, for lining up an edge.",
+            _s.CrosshairInMagnifier, v => _s.CrosshairInMagnifier = v, Symbol.ZoomIn, HasMagnifier);
         Toggle(look, "Position tags", "The pointer's X and Y at the screen's edges.", _s.ShowPositionTags, v => _s.ShowPositionTags = v, Symbol.LineHorizontal1);
         Choice(look, "Colour", "For the magnifier's ring, the crosshair and the labels.", [
             (OverlayColour.Theme, "Match the theme"),

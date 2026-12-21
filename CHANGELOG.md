@@ -30,7 +30,8 @@ or default shortcuts moving under someone who has learned them.
   give the pointer's X and Y.
 - **Settings > Capture > Magnifier and crosshair**, with a live preview: the magnifier on or
   beside the pointer, round or square, its size and zoom, the crosshair across the screen or
-  short, the position tags, and their colour (matching the theme by default). Magnifier or
+  short, the crosshair through the magnifier (on by default, for lining up edges), the position
+  tags, and their colour (matching the theme by default). Magnifier or
   crosshair switched off in 0.1.0 stays off.
 - Speech bubbles no longer show a **Filled** box that did nothing; a bubble's colour is set under
   **Bubble colour**.

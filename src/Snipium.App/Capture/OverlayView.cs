@@ -257,8 +257,26 @@ internal sealed class OverlayView : Control
                 ctx.DrawLine(gridPen, new Point(grid.X + i * zoom, grid.Y), new Point(grid.X + i * zoom, grid.Bottom));
                 ctx.DrawLine(gridPen, new Point(grid.X, grid.Y + i * zoom), new Point(grid.Right, grid.Y + i * zoom));
             }
-            // The pixel under the pointer: a black-and-white outline readable on any colour.
             var mid = new Rect(grid.X + half * zoom, grid.Y + half * zoom, zoom, zoom);
+            // The crosshair carries on through the magnified pixels, stopping short of the
+            // pointer's pixel, so an edge can be lined up against it.
+            if (_settings.CrosshairInMagnifier)
+            {
+                var outline = new Pen(new SolidColorBrush(scheme.Outline), 3);
+                var line = new Pen(new SolidColorBrush(scheme.Ring), 1);
+                var m = mid.Center;
+                var gap = zoom / 2.0 + 4;
+                void Segment(Point a, Point b)
+                {
+                    ctx.DrawLine(outline, a, b);
+                    ctx.DrawLine(line, a, b);
+                }
+                Segment(new Point(lens.X, m.Y), new Point(m.X - gap, m.Y));
+                Segment(new Point(m.X + gap, m.Y), new Point(lens.Right, m.Y));
+                Segment(new Point(m.X, lens.Y), new Point(m.X, m.Y - gap));
+                Segment(new Point(m.X, m.Y + gap), new Point(m.X, lens.Bottom));
+            }
+            // The pixel under the pointer: a black-and-white outline readable on any colour.
             ctx.DrawRectangle(null, new Pen(Brushes.Black, 3), mid.Inflate(1));
             ctx.DrawRectangle(null, new Pen(Brushes.White, 1.5), mid.Inflate(1));
         }

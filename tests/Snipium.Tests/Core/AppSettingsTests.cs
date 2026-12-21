@@ -18,6 +18,7 @@ public class AppSettingsTests
         Assert.Equal(OverlayColour.Theme, s.OverlayColour);
         Assert.Equal(CrosshairStyle.Full, s.Crosshair);
         Assert.True(s.ShowPositionTags);
+        Assert.True(s.CrosshairInMagnifier);
     }
 
     [Fact]

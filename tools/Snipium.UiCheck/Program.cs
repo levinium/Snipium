@@ -156,6 +156,14 @@ using (var session = new OverlaySession(snapshot, [], OverlayPurpose.Text))
     Check(ring > 225, $"the lens has a ring in the chosen colour (brightest {ring})");
     Check(Brightness(lens.GetArgb(200, 400)) > 200, "the crosshair runs across the screen");
 
+    // White crosshair through the lens: 30 px right of the pointer, on its row.
+    var through = Enumerable.Range(399, 3).Max(y => Brightness(lens.GetArgb(730, y)));
+    look.CrosshairInMagnifier = false;
+    var plainLens = Grab();
+    Check(through > 225 && Differences(lens, plainLens, new PixelRect(640, 340, 120, 120)) > 100,
+        "the crosshair carries on through the lens, and can be turned off");
+    look.CrosshairInMagnifier = true;
+
     look.Magnifier = MagnifierStyle.Off;
     var off = Grab();
     Check(Differences(lens, off, new PixelRect(640, 340, 120, 120)) > 2000, "turning the magnifier off takes the lens away");

@@ -68,6 +68,8 @@ public sealed class AppSettings
     public int MagnifierZoom { get; set; } = 8;
     public OverlayColour OverlayColour { get; set; } = OverlayColour.Theme;
     public CrosshairStyle Crosshair { get; set; } = CrosshairStyle.Full;
+    /// <summary>The crosshair carries on through the magnifier, for lining up edges.</summary>
+    public bool CrosshairInMagnifier { get; set; } = true;
     /// <summary>The pointer's X and Y in tags at the screen's bottom and left edges.</summary>
     public bool ShowPositionTags { get; set; } = true;
 
