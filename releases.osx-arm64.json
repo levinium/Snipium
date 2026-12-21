@@ -1,0 +1,13 @@
+{
+  "Assets": [
+    {
+      "PackageId": "Snipium",
+      "Version": "0.1.0",
+      "Type": "Full",
+      "FileName": "Snipium-0.1.0-osx-arm64-full.nupkg",
+      "SHA1": "22ED6CBB45C74C8B264AC0706B4576A2EEEFDB7D",
+      "SHA256": "7C4074E4242C2E592C887E1523C08C2864487AF9C21E2917DFE8268E2D96765A",
+      "Size": 434828377
+    }
+  ]
+}

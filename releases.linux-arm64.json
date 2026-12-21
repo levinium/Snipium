@@ -1,0 +1,13 @@
+{
+  "Assets": [
+    {
+      "PackageId": "Snipium",
+      "Version": "0.1.0",
+      "Type": "Full",
+      "FileName": "Snipium-0.1.0-linux-arm64-full.nupkg",
+      "SHA1": "D30374E145480B57CA3E8736783A1ED0669D9F17",
+      "SHA256": "67322BD1551813393626500FF51829D09092E76864A60FD0D1D5C24ADED79E14",
+      "Size": 429398545
+    }
+  ]
+}
