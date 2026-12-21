@@ -72,12 +72,12 @@ internal sealed class PreviewWindow : FloatingWindow
 
         var folder = Path.GetFileName(host.Settings.EffectiveSaveFolder.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
         var save = Ui.ActionButton(Symbol.Save, $"Save to {folder}", () => _ = SaveAsync(), primary: true);
-        var copy = Ui.ActionButton(Symbol.Copy, host.Settings.AlwaysCopyToClipboard ? "Copied ✓" : "Copy", () => _ = CopyAsync());
+        var copy = Ui.ActionButton(Symbol.Copy, host.Settings.AlwaysCopyToClipboard ? "Copied to clipboard ✓" : "Copy to clipboard", () => _ = CopyAsync());
         var edit = Ui.ActionButton(Symbol.Edit, "Edit", Edit);
         var pin = Ui.ActionButton(Symbol.Pin, "Pin to screen", Pin);
         var text = Ui.ActionButton(Symbol.TextT, "Copy text", () => _ = CopyTextAsync());
         ToolTip.SetTip(save, $"{host.Settings.EffectiveSaveFolder} (S)");
-        ToolTip.SetTip(copy, "Copy the picture (C)");
+        ToolTip.SetTip(copy, "Copy the picture, ready to paste anywhere (C)");
         ToolTip.SetTip(edit, "Mark it up: arrows, text, blur, AI tools (E)");
         ToolTip.SetTip(pin, "Keep it floating on top of other windows (P)");
         ToolTip.SetTip(text, "Read the text in the picture and copy it (T)");

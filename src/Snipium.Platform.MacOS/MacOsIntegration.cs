@@ -6,8 +6,8 @@ using Snipium.Core.Platform;
 namespace Snipium.Platform.MacOS;
 
 /// <summary>
-/// Start-at-login through a per-user LaunchAgent, Finder reveal through `open`, and the system
-/// screenshot sound through `afplay`.
+/// Start-at-login through a per-user LaunchAgent, Finder reveal through `open`, and the shutter
+/// sound through `afplay`.
 /// </summary>
 [SupportedOSPlatform("macos")]
 internal sealed class MacOsIntegration : IOsIntegration
@@ -15,8 +15,9 @@ internal sealed class MacOsIntegration : IOsIntegration
     private const string Label = "com.levinium.snipium";
     private static readonly TimeSpan ToolTimeout = TimeSpan.FromSeconds(10);
 
-    /// <summary>The system's own screenshot sounds; the first that exists is used. "Screen
-    /// Capture.aif" is the current name, "Grab.aif" the older one.</summary>
+    /// <summary>The system's own screenshot sounds, used only if Snipium's recording can't be
+    /// written out; the first that exists is used. "Screen Capture.aif" is the current name,
+    /// "Grab.aif" the older one.</summary>
     private static readonly string[] CaptureSounds =
     [
         "/System/Library/Components/CoreAudio.component/Contents/SharedSupport/SystemSounds/system/Screen Capture.aif",
@@ -120,10 +121,10 @@ internal sealed class MacOsIntegration : IOsIntegration
         }
     }
 
-    /// <summary>Plays the system's screenshot sound with afplay (no window, returns at once).</summary>
+    /// <summary>Plays Snipium's shutter recording with afplay (no window, returns at once).</summary>
     public void PlayCaptureSound()
     {
-        var sound = CaptureSounds.FirstOrDefault(File.Exists);
+        var sound = ShutterSound.FilePath() ?? CaptureSounds.FirstOrDefault(File.Exists);
         if (sound is not null) ProcessRunner.FireAndForget("/usr/bin/afplay", [sound], ToolTimeout);
     }
 }

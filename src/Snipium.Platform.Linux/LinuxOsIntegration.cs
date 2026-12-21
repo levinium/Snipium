@@ -186,14 +186,18 @@ internal sealed class LinuxOsIntegration(PortalBus bus) : IOsIntegration
 
     // ---- Shutter sound -------------------------------------------------------------------
 
-    private const string FreedesktopShutter = "/usr/share/sounds/freedesktop/stereo/camera-shutter.oga";
-
-    /// <summary>The freedesktop sound theme's "camera-shutter", via libcanberra (respects the
-    /// desktop's sound theme and event-sound setting) or PulseAudio/PipeWire's paplay.</summary>
+    /// <summary>Snipium's shutter recording, through whichever player the system has:
+    /// PulseAudio's paplay, PipeWire's pw-play, or ALSA's aplay. Falls back to the desktop sound
+    /// theme's "camera-shutter" via libcanberra if the recording can't be written out.</summary>
     public void PlayCaptureSound()
     {
+        if (ShutterSound.FilePath() is { } wav)
+        {
+            if (FindOnPath("paplay") is { } paplay) { Launch(paplay, wav); return; }
+            if (FindOnPath("pw-play") is { } pwPlay) { Launch(pwPlay, wav); return; }
+            if (FindOnPath("aplay") is { } aplay) { Launch(aplay, "-q", wav); return; }
+        }
         if (FindOnPath("canberra-gtk-play") is { } canberra) Launch(canberra, "-i", "camera-shutter", "-d", "Snipium");
-        else if (File.Exists(FreedesktopShutter) && FindOnPath("paplay") is { } paplay) Launch(paplay, FreedesktopShutter);
     }
 
     // ---- Helpers -------------------------------------------------------------------------

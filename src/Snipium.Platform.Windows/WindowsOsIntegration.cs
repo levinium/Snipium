@@ -1,4 +1,3 @@
-using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Runtime.Versioning;
 using Microsoft.Win32;
@@ -99,23 +98,18 @@ internal sealed class WindowsOsIntegration : IOsIntegration
         using var _ = Process.Start(start);
     }
 
-    public void PlayCaptureSound() => ShutterSound.Play();
+    public void PlayCaptureSound() => ShutterPlayer.Play();
 }
 
-/// <summary>
-/// A short camera-shutter click, made up in code rather than shipped as a file or borrowed from
-/// the Windows sound scheme (which has no shutter sound, and the user may have muted the
-/// scheme): two quick noise bursts, a click and a softer clack, each decaying fast.
-/// </summary>
+/// <summary>Plays the built-in shutter recording from memory (no file, and it works when the
+/// Windows sound scheme is muted or set to "No sounds").</summary>
 [SupportedOSPlatform("windows")]
-internal static unsafe class ShutterSound
+internal static unsafe class ShutterPlayer
 {
-    private const int SampleRate = 44100;
-
-    /// <summary>The whole WAV file in memory. Pinned and static because PlaySound with SND_ASYNC
+    /// <summary>A pinned copy of the WAV. Pinned and static because PlaySound with SND_ASYNC
     /// keeps reading it after the call returns: if the GC moved or freed it mid-play the result
     /// would be noise or a crash.</summary>
-    private static readonly byte[] Wav = Build();
+    private static readonly byte[] Wav = Pin(ShutterSound.Wav);
 
     public static void Play()
     {
@@ -125,43 +119,10 @@ internal static unsafe class ShutterSound
         }
     }
 
-    private static byte[] Build()
+    private static byte[] Pin(byte[] source)
     {
-        var samples = SampleRate * 120 / 1000;
-        var dataBytes = samples * 2;
-        var wav = GC.AllocateArray<byte>(44 + dataBytes, pinned: true);
-        var span = wav.AsSpan();
-
-        "RIFF"u8.CopyTo(span);
-        BinaryPrimitives.WriteInt32LittleEndian(span[4..], 36 + dataBytes);
-        "WAVEfmt "u8.CopyTo(span[8..]);
-        BinaryPrimitives.WriteInt32LittleEndian(span[16..], 16);         // fmt chunk size
-        BinaryPrimitives.WriteInt16LittleEndian(span[20..], 1);          // PCM
-        BinaryPrimitives.WriteInt16LittleEndian(span[22..], 1);          // mono
-        BinaryPrimitives.WriteInt32LittleEndian(span[24..], SampleRate);
-        BinaryPrimitives.WriteInt32LittleEndian(span[28..], SampleRate * 2);
-        BinaryPrimitives.WriteInt16LittleEndian(span[32..], 2);          // block align
-        BinaryPrimitives.WriteInt16LittleEndian(span[34..], 16);         // bits per sample
-        "data"u8.CopyTo(span[36..]);
-        BinaryPrimitives.WriteInt32LittleEndian(span[40..], dataBytes);
-
-        // A fixed seed: the same click every time, and no start-up cost worth mentioning.
-        var random = new Random(1234);
-        var secondStart = SampleRate * 55 / 1000;
-        double lowPass = 0;
-        for (var i = 0; i < samples; i++)
-        {
-            var t = i / (double)SampleRate;
-            var envelope = Math.Exp(-t / 0.008);
-            if (i >= secondStart) envelope += 0.6 * Math.Exp(-(t - secondStart / (double)SampleRate) / 0.010);
-
-            // A light low-pass takes the hiss off white noise so it sounds mechanical, not static.
-            var noise = random.NextDouble() * 2 - 1;
-            lowPass += 0.45 * (noise - lowPass);
-
-            var value = lowPass * envelope * 0.35;
-            BinaryPrimitives.WriteInt16LittleEndian(span[(44 + i * 2)..], (short)Math.Clamp(value * short.MaxValue, short.MinValue, short.MaxValue));
-        }
-        return wav;
+        var pinned = GC.AllocateArray<byte>(source.Length, pinned: true);
+        source.CopyTo(pinned, 0);
+        return pinned;
     }
 }

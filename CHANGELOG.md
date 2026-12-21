@@ -35,6 +35,8 @@ The first release.
   the tray menu.
 - **Capture text** reads the words in an area onto the clipboard.
 - A preview after each capture: **Save** (to Downloads by default), **Copy**, **Edit** or **Pin**.
+- A real camera shutter sound (a recorded Nikon F4) on each capture, the same on every platform;
+  switch it off or hear it in Settings → Capture.
 - Windows: takes over Print Screen, switching off Windows 11's own Snipping Tool shortcut while
   it does. macOS: F13 (a PC keyboard's Print Screen), a menu-bar icon and no Dock icon. Linux:
   X11 and Wayland, through the desktop portals, or `snipium --capture region` bound to a key.

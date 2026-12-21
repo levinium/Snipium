@@ -7,4 +7,8 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Snipium.Tests" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- The capture sound, a CC0 recording (see assets/sounds/README.md). -->
+    <EmbeddedResource Include="..\..\assets\sounds\shutter.wav" LogicalName="Snipium.Core.shutter.wav" />
+  </ItemGroup>
 </Project>

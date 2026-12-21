@@ -263,6 +263,7 @@ the capture history and logs. Captures themselves go to Downloads unless you cho
 | [CommunityToolkit.Mvvm](https://github.com/CommunityToolkit/dotnet) | MIT | view models |
 | [FluentIcons.Avalonia](https://github.com/davidxuang/FluentIcons) | MIT | icons |
 | [Velopack](https://velopack.io/) | MIT | installers and updates |
+| ["nikonf4.aif"](https://freesound.org/people/Heigh-hoo/sounds/16071/) by Heigh-hoo on Freesound | CC0 | the shutter sound (cleaned up and trimmed, see [assets/sounds](assets/sounds/README.md)) |
 
 ## License
 

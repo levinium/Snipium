@@ -218,6 +218,19 @@ if (hideButton?.Flyout is { } chooser)
 app.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark;
 typeof(EditorWindow).GetMethod("SetTool", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public)!.Invoke(editor, [EditorTool.Text]);
 Shot("13-editor-dark-text-tool", editor);
+// Typing in a speech bubble in dark mode: the text is the bubble's, not the theme's.
+var callout = doc.Annotations.OfType<CalloutAnnotation>().First();
+typeof(EditorWindow).GetMethod("BeginTextEdit", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(editor, [callout]);
+Pump(300);
+var editBox = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(editor).OfType<TextBox>().FirstOrDefault(t => t.Text == callout.Text);
+Check(editBox?.Foreground is ISolidColorBrush { Color: var ink } && ink == Colors.Black, "bubble text is typed in black on its white fill, in dark mode too");
+Shot("14-editor-dark-bubble-typing", editor);
+typeof(EditorWindow).GetMethod("CommitTextEdit", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(editor, null);
+
+// A short window: the tools wrap into a second column instead of scrolling under a bar.
+editor.Height = 560;
+Shot("15-editor-short-window", editor);
+editor.Height = 820;
 app.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Light;
 editor.Close();
 
@@ -314,6 +327,17 @@ var toast = new ToastWindow("Saved", @"C:\Users\you\Downloads\Snipium 2026-12-20
 toast.Show();
 Shot("31-toast", toast);
 toast.Close();
+
+// ---- Shutter sound (the built-in recording) ----
+{
+    var wav = Snipium.Core.Platform.ShutterSound.Wav;
+    File.WriteAllBytes(Path.Combine(output, "40-shutter.wav"), wav);
+    var peak = 0;
+    for (var i = 44; i + 1 < wav.Length; i += 2) peak = Math.Max(peak, Math.Abs((int)BitConverter.ToInt16(wav, i)));
+    var ms = (wav.Length - 44) / 2 * 1000 / 44100;
+    Check(wav.AsSpan(0, 4).SequenceEqual("RIFF"u8) && ms is > 250 and < 500 && peak is > 20000 and < 24000,
+        $"shutter sound is the recorded press, {ms} ms, not clipped (peak {peak})");
+}
 
 Console.WriteLine(failures.Count == 0 ? "ALL PASSED" : $"{failures.Count} FAILED");
 try { Directory.Delete(work, true); } catch (IOException) { }

@@ -493,10 +493,10 @@ internal sealed class EditorCanvas : Control
                     if (Dist(pen.Points[^1], p) * _zoom >= 1.5) pen.Points.Add(p);
                     break;
                 case CalloutAnnotation c:
-                    // Drag out the bubble; the tail starts below-left of it.
+                    // Drag out the bubble; a short tail starts below-left of it.
                     c.B = p;
                     var body = c.Body;
-                    c.Tail = new Point(body.Left + body.Width * 0.2, body.Bottom + Math.Max(24, body.Height * 0.5));
+                    c.Tail = new Point(body.Left + body.Width * 0.22, body.Bottom + Math.Clamp(body.Height * 0.3, 14, 28));
                     break;
             }
             InvalidateVisual();
@@ -550,10 +550,12 @@ internal sealed class EditorCanvas : Control
             };
             if (d is CalloutAnnotation tinyCallout && tiny)
             {
-                // A click with the bubble tool makes a bubble of a sensible size.
-                tinyCallout.A = tinyCallout.A - new Vector(0, 70);
+                // A click with the bubble tool makes a bubble of a sensible size, its tail
+                // pointing at the spot clicked.
+                var clicked = tinyCallout.A;
+                tinyCallout.A = clicked - new Vector(36, 64 + 20);
                 tinyCallout.B = tinyCallout.A + new Vector(200, 64);
-                tinyCallout.Tail = tinyCallout.A + new Vector(30, 110);
+                tinyCallout.Tail = clicked;
                 tiny = false;
             }
             if (!tiny)

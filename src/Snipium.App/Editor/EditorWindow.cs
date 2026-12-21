@@ -159,9 +159,9 @@ internal sealed partial class EditorWindow : Window
         ToolTip.SetTip(save, $"Save to {_host.Settings.EffectiveSaveFolder} (Ctrl+S)");
         save.Click += (_, _) => _ = SaveAsync();
         right.Children.Add(save);
-        var copy = new Button { Content = Ui.IconText(Symbol.Copy, "Copy"), Padding = new Thickness(12, 6), CornerRadius = new CornerRadius(6), Classes = { "accent" } };
-        copy.Classes.Add("accent");
-        ToolTip.SetTip(copy, "Copy the finished picture (Ctrl+C)");
+        var copy = new Button { Content = Ui.IconText(Symbol.Copy, "Copy to clipboard"), Padding = new Thickness(12, 6), CornerRadius = new CornerRadius(6), Classes = { "accent" } };
+        ToolTip.SetTip(copy, "Copy the finished picture, ready to paste anywhere (Ctrl+C)");
+        _copyButton = copy;
         copy.Click += (_, _) => _ = CopyAsync();
         right.Children.Add(copy);
 
@@ -177,7 +177,9 @@ internal sealed partial class EditorWindow : Window
 
     private Control BuildToolRail()
     {
-        var stack = new StackPanel { Spacing = 2, Margin = new Thickness(6, 8) };
+        // A column that wraps into a second one on a short window, rather than a scroller
+        // whose bar would sit on top of the buttons and hide the last tools.
+        var stack = new WrapPanel { Orientation = Orientation.Vertical, Margin = new Thickness(5, 8), ItemSpacing = 2, LineSpacing = 2 };
         void Tool(EditorTool tool, Symbol icon, string tip)
         {
             var b = new ToggleButton { Content = Ui.Icon(icon, 20), Classes = { "tool" } };
@@ -187,7 +189,7 @@ internal sealed partial class EditorWindow : Window
             _toolButtons[tool] = b;
             stack.Children.Add(b);
         }
-        void Gap() => stack.Children.Add(new Border { Height = 1, Margin = new Thickness(4, 5), Background = new SolidColorBrush(Color.FromArgb(0x30, 0x80, 0x80, 0x80)) });
+        void Gap() => stack.Children.Add(new Border { Height = 1, Width = 26, Margin = new Thickness(4, 4), Background = new SolidColorBrush(Color.FromArgb(0x30, 0x80, 0x80, 0x80)) });
 
         Tool(EditorTool.Select, Symbol.CursorClick, "Select and move (V)");
         Tool(EditorTool.Crop, Symbol.Crop, "Crop (C)");
@@ -213,7 +215,7 @@ internal sealed partial class EditorWindow : Window
         Tool(EditorTool.Eraser, Symbol.EraserTool, "AI eraser: brush over something to remove it (Z)");
         Tool(EditorTool.Eyedropper, Symbol.Eyedropper, "Pick a colour from the picture (I)");
 
-        var border = new Border { Child = new ScrollViewer { Content = stack }, BorderThickness = new Thickness(0, 0, 1, 0) };
+        var border = new Border { Child = stack, BorderThickness = new Thickness(0, 0, 1, 0) };
         border[!Border.BackgroundProperty] = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("ChromeBg");
         border[!Border.BorderBrushProperty] = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("ChromeLine");
         return border;

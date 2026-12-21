@@ -59,7 +59,7 @@ internal abstract class Annotation
     protected static double Distance(Point a, Point b) => Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y));
 
     /// <summary>Best text colour on a fill: black or white, whichever contrasts more.</summary>
-    protected static Color Contrast(Color c) => (0.299 * c.R + 0.587 * c.G + 0.114 * c.B) > 150 ? Colors.Black : Colors.White;
+    internal static Color Contrast(Color c) => (0.299 * c.R + 0.587 * c.G + 0.114 * c.B) > 150 ? Colors.Black : Colors.White;
 }
 
 public enum RectKind { Rectangle, Ellipse, Highlight, Blur, Pixelate, Redact, Spotlight, Magnify }
@@ -518,7 +518,8 @@ internal sealed class CalloutAnnotation : Annotation
         // The tail's base: a short stretch of the edge facing the tail, near the centre.
         var c = r.Center;
         var d = Tail - c;
-        var baseWidth = Math.Max(10, Math.Min(r.Width, r.Height) * 0.28);
+        // A slim base: a wide one reads as a wedge, not a pointer.
+        var baseWidth = Math.Clamp(Math.Min(r.Width, r.Height) * 0.22, 10, 24);
         Point p1, p2;
         if (Math.Abs(d.X) / Math.Max(1, r.Width) > Math.Abs(d.Y) / Math.Max(1, r.Height))
         {
@@ -557,7 +558,8 @@ internal sealed class CalloutAnnotation : Annotation
                 ctx.DrawGeometry(ShadowBrush(Opacity), null, shape);
             }
         }
-        ctx.DrawGeometry(new SolidColorBrush(FillColor, Opacity), new Pen(new SolidColorBrush(Color, Opacity), StrokeWidth, lineJoin: PenLineJoin.Round), shape);
+        // The outline a little lighter than other shapes': a bubble frames text, it isn't the point.
+        ctx.DrawGeometry(new SolidColorBrush(FillColor, Opacity), new Pen(new SolidColorBrush(Color, Opacity), Math.Max(1.5, StrokeWidth * 0.75), lineJoin: PenLineJoin.Round), shape);
         if (IsEditing || Text.Length == 0) return;
         var pad = FontSize * 0.5;
         var ft = new FormattedText(Text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight,

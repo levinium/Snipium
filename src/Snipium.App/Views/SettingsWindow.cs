@@ -430,7 +430,10 @@ internal sealed class SettingsWindow : Window
         Toggle(after, "Always copy to the clipboard too", "Ready to paste, whatever else happens.",
             _s.AlwaysCopyToClipboard, v => _s.AlwaysCopyToClipboard = v, Symbol.Copy,
             () => _s.AfterCapture is not (AfterCapture.CopyToClipboard or AfterCapture.CopyAndSave));
-        Toggle(after, "Shutter sound", null, _s.PlaySound, v => _s.PlaySound = v, Symbol.Speaker2);
+        var listen = Ui.ToolButton(Symbol.Play, "Hear it", () => { try { _host.Platform.Integration.PlayCaptureSound(); } catch (Exception e) { CrashLog.Write(e); } }, 16);
+        var sound = new ToggleSwitch { IsChecked = _s.PlaySound, OnContent = "On", OffContent = "Off", MinWidth = 0 };
+        sound.IsCheckedChanged += (_, _) => { _s.PlaySound = sound.IsChecked == true; Commit(); };
+        Row(after, "Shutter sound", "A camera click when a capture is taken.", Buttons(listen, sound), Symbol.Speaker2);
 
         var select = Group(page, "Selecting an area");
         Toggle(select, "Magnifier", "Zoomed pixels beside the pointer, with position, size and colour.",

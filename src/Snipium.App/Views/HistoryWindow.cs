@@ -96,7 +96,7 @@ internal sealed class HistoryWindow : Window
         image.PointerReleased += (_, _) => Open(entry);
 
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 0 };
-        actions.Children.Add(Ui.ToolButton(Symbol.Copy, "Copy", () => _ = Run(entry, img => _host.CopyAsync(img)), 15));
+        actions.Children.Add(Ui.ToolButton(Symbol.Copy, "Copy to clipboard", () => _ = Run(entry, img => _host.CopyAsync(img)), 15));
         actions.Children.Add(Ui.ToolButton(Symbol.Save, "Save to the captures folder", () => _ = Run(entry, img => _host.SaveToFolderAsync(img, entry.Id)), 15));
         actions.Children.Add(Ui.ToolButton(Symbol.Pin, "Pin to screen", () => _ = Run(entry, img => { _host.Pin(img); return Task.CompletedTask; }), 15));
         if (entry.SavedPath is { } saved && File.Exists(saved))

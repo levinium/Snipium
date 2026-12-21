@@ -46,7 +46,7 @@ internal sealed class PinWindow : Window
         {
             ItemsSource = new object[]
             {
-                Item("Copy", () => _ = _host.CopyAsync(_image)),
+                Item("Copy to clipboard", () => _ = _host.CopyAsync(_image)),
                 Item("Save", () => _ = _host.SaveToFolderAsync(_image)),
                 Item("Edit", () => { _host.OpenEditor(_image); Close(); }),
                 new Separator(),

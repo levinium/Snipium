@@ -304,6 +304,7 @@ internal sealed partial class EditorWindow
                 var p = _canvas.ToView(t.Position);
                 Canvas.SetLeft(box, p.X - 6);
                 Canvas.SetTop(box, p.Y - 4);
+                PaintEditor(box, Color.FromArgb(0xE8, 0xFF, 0xFF, 0xFF), Colors.Black, Color.Parse("#3B82F6"));
                 box.TextChanged += (_, _) => { t.Text = box.Text ?? ""; };
                 t.IsEditing = true;
                 break;
@@ -316,6 +317,12 @@ internal sealed partial class EditorWindow
                 box.Width = Math.Max(120, r.Width);
                 box.MinHeight = r.Height;
                 box.TextAlignment = TextAlignment.Center;
+                // Type straight into the bubble, in the colour the text will have.
+                var ink = Annotation.Contrast(c.FillColor);
+                PaintEditor(box, Colors.Transparent, ink, Colors.Transparent);
+                box.FontWeight = FontWeight.SemiBold;
+                box.VerticalContentAlignment = VerticalAlignment.Center;
+                box.Padding = new Thickness(c.FontSize * 0.5 * zoom - 1, 2);
                 box.TextChanged += (_, _) => { c.Text = box.Text ?? ""; };
                 c.IsEditing = true;
                 break;
@@ -335,6 +342,29 @@ internal sealed partial class EditorWindow
         _textEditor = box;
         _canvas.InvalidateVisual();
         box.AttachedToVisualTree += (_, _) => { box.Focus(); box.CaretIndex = box.Text?.Length ?? 0; };
+    }
+
+    /// <summary>
+    /// Fixes the editing box's colours in every state. Set plainly, the theme's own focus and
+    /// hover colours win, so dark mode typed light text on the white bubble.
+    /// </summary>
+    private static void PaintEditor(TextBox box, Color background, Color text, Color border)
+    {
+        var bg = new SolidColorBrush(background);
+        var fg = new SolidColorBrush(text);
+        var line = new SolidColorBrush(border);
+        var hint = new SolidColorBrush(text, 0.45);
+        box.Background = bg;
+        box.Foreground = fg;
+        box.BorderBrush = line;
+        box.CaretBrush = fg;
+        foreach (var state in new[] { "", "PointerOver", "Focused", "Disabled" })
+        {
+            box.Resources["TextControlBackground" + state] = bg;
+            box.Resources["TextControlForeground" + state] = fg;
+            box.Resources["TextControlBorderBrush" + state] = line;
+            box.Resources["TextControlPlaceholderForeground" + state] = hint;
+        }
     }
 
     private void CommitTextEdit()
@@ -479,8 +509,20 @@ internal sealed partial class EditorWindow
     {
         CommitTextEdit();
         var image = _doc.Flatten();
-        if (await _host.CopyAsync(image, toast: false)) _status.Text = "Copied to the clipboard.";
+        if (!await _host.CopyAsync(image, toast: false)) return;
+        _status.Text = "Copied to the clipboard. Paste it anywhere with Ctrl+V.";
+        // Say so on the button too, for a moment: that's where the eye is.
+        if (_copyButton is { } button)
+        {
+            button.Content = Ui.IconText(Symbol.Checkmark, "Copied");
+            var stamp = ++_copyFlash;
+            await Task.Delay(1800);
+            if (stamp == _copyFlash) button.Content = Ui.IconText(Symbol.Copy, "Copy to clipboard");
+        }
     }
+
+    private Button? _copyButton;
+    private int _copyFlash;
 
     private async Task SaveAsync()
     {

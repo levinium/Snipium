@@ -107,6 +107,6 @@ public interface IOsIntegration
     /// <summary>Opens a folder in the file manager, selecting the file when given.</summary>
     void RevealInFileManager(string path);
 
-    /// <summary>Plays the OS shutter sound or a short click; silent where none exists.</summary>
+    /// <summary>Plays the built-in shutter recording (<see cref="ShutterSound"/>); silent where no audio player exists.</summary>
     void PlayCaptureSound() { }
 }
