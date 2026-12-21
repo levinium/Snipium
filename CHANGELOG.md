@@ -28,6 +28,8 @@ or default shortcuts moving under someone who has learned them.
   on, with the size and colour just under it. It shrinks while the pointer moves fast. The
   crosshair is a thin line that shows on light and dark screens, and tags at the screen's edges
   give the pointer's X and Y.
+- The lens keeps up with the mouse: the system pointer is hidden while the lens is on it, and a
+  move only redraws the marks, not the whole frozen screen.
 - **Settings > Capture > Magnifier and crosshair**, with a live preview: the magnifier on or
   beside the pointer, round or square, its size and zoom, the crosshair across the screen or
   short, the crosshair through the magnifier (on by default, for lining up edges), the position

@@ -26,9 +26,11 @@ internal sealed class OverlayPreview : Border, IDisposable
 
     private readonly OverlaySession _session;
     private readonly OverlayView _view;
+    private readonly AppSettings _settings;
 
     public OverlayPreview(AppSettings settings)
     {
+        _settings = settings;
         var rect = new Snipium.Core.Imaging.PixelRect(0, 0, PreviewWidth, PreviewHeight);
         var snapshot = new DesktopSnapshot(Sample(), rect, [new ScreenInfo("Preview", rect, rect, 1, true)]);
         _session = new OverlaySession(snapshot, [], OverlayPurpose.Image);
@@ -43,7 +45,6 @@ internal sealed class OverlayPreview : Border, IDisposable
         CornerRadius = new CornerRadius(8);
         ClipToBounds = true;
         HorizontalAlignment = HorizontalAlignment.Center;
-        Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Cross);
         ToolTip.SetTip(this, "Move the pointer over it to try the magnifier.");
         PointerMoved += (_, e) =>
         {
@@ -53,10 +54,16 @@ internal sealed class OverlayPreview : Border, IDisposable
             _session.MoveCursor(Math.Clamp(x, 0, PreviewWidth - 1), Math.Clamp(y, 0, PreviewHeight - 1));
         };
         PointerExited += (_, _) => _session.MoveCursor(Rest.X, Rest.Y);
+        Refresh();
     }
 
     /// <summary>Redraws after a setting changed.</summary>
-    public void Refresh() => _view.InvalidateVisual();
+    public void Refresh()
+    {
+        Cursor = new Avalonia.Input.Cursor(_settings.Magnifier == MagnifierStyle.Lens
+            ? Avalonia.Input.StandardCursorType.None : Avalonia.Input.StandardCursorType.Cross);
+        _view.Refresh();
+    }
 
     public void Dispose() => _session.Dispose();
 

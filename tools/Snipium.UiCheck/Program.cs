@@ -132,7 +132,7 @@ using (var session = new OverlaySession(snapshot, [], OverlayPurpose.Text))
     session.MoveCursor(700, 400);
     PixelImage Grab(string? name = null)
     {
-        view.InvalidateVisual();
+        view.Refresh();
         Pump(300);
         using var frame = win.CaptureRenderedFrame()!;
         var image = ImageIO.FromBitmap(frame);

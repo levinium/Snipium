@@ -28,7 +28,9 @@ internal sealed class OverlayWindow : Window
         Position = _position = screen.Bounds.Position;
         Width = screen.Bounds.Width / screen.Scaling;
         Height = screen.Bounds.Height / screen.Scaling;
-        Cursor = new Cursor(StandardCursorType.Cross);
+        // With the lens on the pointer the system pointer is hidden: it's drawn by the OS a frame
+        // or two ahead of the lens, which makes the lens look like it trails behind.
+        Cursor = new Cursor(settings.Magnifier == MagnifierStyle.Lens ? StandardCursorType.None : StandardCursorType.Cross);
         Background = Avalonia.Media.Brushes.Black;
         Title = "Snipium capture";
 
@@ -53,7 +55,7 @@ internal sealed class OverlayWindow : Window
                 _session.EndDrag();
             }
         };
-        _view.PointerExited += (_, _) => _view.InvalidateVisual();
+        _view.PointerExited += (_, _) => _view.Refresh();
     }
 
     protected override void OnOpened(EventArgs e)

@@ -15,8 +15,15 @@ namespace Snipium.App.Capture;
 /// (or the window under the pointer) cut out, the crosshair, and — on the monitor the pointer
 /// is on — the pixel magnifier with position, size and colour.
 /// </summary>
-internal sealed class OverlayView : Control
+internal sealed class OverlayView : Panel
 {
+    /// <summary>One layer of the overlay. The frozen desktop is its own layer, drawn once, so a
+    /// pointer move only redraws the veil, crosshair and lens on top of it.</summary>
+    private sealed class Layer(Action<DrawingContext> draw) : Control
+    {
+        public override void Render(DrawingContext ctx) => draw(ctx);
+    }
+
     private static readonly IBrush Veil = new SolidColorBrush(Color.FromArgb(0x78, 0, 0, 0));
     private static readonly Typeface UiBold = new(FontFamily.Default, FontStyle.Normal, FontWeight.SemiBold);
     private static readonly Typeface Mono = new(new FontFamily("Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono, monospace"));
@@ -26,6 +33,7 @@ internal sealed class OverlayView : Control
 
     private readonly OverlaySession _session;
     private readonly AppSettings _settings;
+    private readonly Layer _marks;
     private readonly DispatcherTimer _settle;
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private Point _lastPointer;
@@ -38,8 +46,15 @@ internal sealed class OverlayView : Control
         _settings = settings;
         Origin = origin;
         Scale = scale;
-        RenderOptions.SetBitmapInterpolationMode(this, BitmapInterpolationMode.None);
-        session.Changed += (_, _) => InvalidateVisual();
+        // Transparent rather than none, so the view itself receives the pointer.
+        Background = Brushes.Transparent;
+        var backdrop = new Layer(DrawBackdrop) { IsHitTestVisible = false };
+        _marks = new Layer(DrawMarks) { IsHitTestVisible = false };
+        RenderOptions.SetBitmapInterpolationMode(backdrop, BitmapInterpolationMode.None);
+        RenderOptions.SetBitmapInterpolationMode(_marks, BitmapInterpolationMode.None);
+        Children.Add(backdrop);
+        Children.Add(_marks);
+        session.Changed += (_, _) => Refresh();
         ClipToBounds = true;
         // Back to full size once the pointer has paused.
         _settle = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(140) };
@@ -47,7 +62,7 @@ internal sealed class OverlayView : Control
         {
             _settle.Stop();
             _speed = 0;
-            InvalidateVisual();
+            Refresh();
         };
     }
 
@@ -101,15 +116,22 @@ internal sealed class OverlayView : Control
                 new SolidColorBrush(Color.FromRgb(0x11, 0x18, 0x27)), new SolidColorBrush(Color.FromRgb(0x4B, 0x55, 0x63)), new SolidColorBrush(accent));
     }
 
-    public override void Render(DrawingContext ctx)
+    /// <summary>Redraws what's on top of the frozen desktop (after a move or a settings change).</summary>
+    public void Refresh() => _marks.InvalidateVisual();
+
+    /// <summary>The frozen desktop, one image pixel per device pixel.</summary>
+    private void DrawBackdrop(DrawingContext ctx)
+    {
+        var snap = _session.Snapshot.Bounds;
+        var src = new Rect(Origin.X - snap.X, Origin.Y - snap.Y, Bounds.Width * Scale, Bounds.Height * Scale);
+        ctx.DrawImage(_session.Bitmap, src, new Rect(Bounds.Size));
+    }
+
+    private void DrawMarks(DrawingContext ctx)
     {
         var snap = _session.Snapshot.Bounds;
         var bounds = new Rect(Bounds.Size);
         var scheme = Colours();
-
-        // The frozen desktop, one image pixel per device pixel.
-        var src = new Rect(Origin.X - snap.X, Origin.Y - snap.Y, Bounds.Width * Scale, Bounds.Height * Scale);
-        ctx.DrawImage(_session.Bitmap, src, bounds);
 
         // The veil, with a hole for the selection or the hovered window.
         Rect? hole = _session.Selection is { } sel ? ToLocal(sel) : _session.HoverWindow is { } w ? ToLocal(w.Bounds) : null;
