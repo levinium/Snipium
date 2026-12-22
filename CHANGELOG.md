@@ -22,6 +22,14 @@ Numbering follows the usual three parts, `MAJOR.MINOR.PATCH`: PATCH for fixes on
 capability, MAJOR for a change that breaks an existing setup, such as settings that will not load
 or default shortcuts moving under someone who has learned them.
 
+## 0.2.2 — 22 December 2026
+
+- Selecting an area is smooth on large and multiple monitors. With three 4K monitors on an
+  entry-level graphics card the crosshair updated about 5 times a second; now it follows at the
+  screen's full 60. On Windows the frozen desktop is painted once, and the lines, lens and
+  selection are moved over it by Windows itself.
+- The label with a window's title shows only on the monitors that window is on.
+
 ## 0.2.1 — 21 December 2026
 
 - **Start with Windows** (or macOS, or Linux) now works from the first run. It showed as on, but
