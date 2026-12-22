@@ -68,10 +68,11 @@ internal sealed class AppHost
 
         Platform.Hotkeys.Pressed += (_, action) => Dispatcher.UIThread.Post(() => Capture(action));
         ApplyHotkeys();
-        ApplyOsIntegration(firstRun: !Settings.Welcomed);
 
         Updater.StateChanged += (_, _) => Tray.Refresh();
         Updater.Start(Settings.CheckForUpdates);
+        // After the updater: only an installed copy starts with the OS, and that's where it finds out.
+        ApplyOsIntegration(firstRun: !Settings.Welcomed);
 
         SingleInstance.Listen(args => Dispatcher.UIThread.Post(() => Handle(CommandLine.Parse(args), fromLaunch: false)));
         History.Trim(Settings.HistoryLimit);
@@ -158,7 +159,10 @@ internal sealed class AppHost
         var integration = Platform.Integration;
         try
         {
-            var exe = Environment.ProcessPath;
+            // Inside an AppImage the process path is a mount that's gone once Snipium quits;
+            // APPIMAGE is the file itself.
+            var appImage = OperatingSystem.IsLinux() ? Environment.GetEnvironmentVariable("APPIMAGE") : null;
+            var exe = string.IsNullOrEmpty(appImage) ? Environment.ProcessPath : appImage;
             if (exe is not null && integration.StartsWithOs != Settings.StartWithOs && Updater.IsInstalled)
             {
                 integration.SetStartWithOs(Settings.StartWithOs, exe);

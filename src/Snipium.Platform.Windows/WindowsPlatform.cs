@@ -39,5 +39,9 @@ public sealed class WindowsPlatform : IPlatform
 
     public IOsIntegration Integration { get; } = new WindowsOsIntegration();
 
+    /// <summary>For the uninstaller: takes Snipium out of Windows' start-up list without starting
+    /// the rest of the back-end.</summary>
+    public static void RemoveFromStartup() => new WindowsOsIntegration().SetStartWithOs(false, "");
+
     public void Dispose() => _hotkeys.Dispose();
 }

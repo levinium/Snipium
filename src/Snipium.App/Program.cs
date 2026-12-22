@@ -1,3 +1,4 @@
+using System.Runtime.Versioning;
 using Avalonia;
 using Snipium.App.Services;
 using Snipium.Core.Storage;
@@ -11,7 +12,9 @@ internal static class Program
     public static int Main(string[] args)
     {
         // First: the installer runs the app briefly with its own arguments for these hooks.
-        VelopackApp.Build().Run();
+        var velopack = VelopackApp.Build();
+        if (OperatingSystem.IsWindows()) CleanUpOnUninstall(velopack);
+        velopack.Run();
 
         // The release jobs' check of a package: no window, no tray, no single-instance hand-off.
         if (args is ["--self-check", var report])
@@ -37,6 +40,10 @@ internal static class Program
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args, Avalonia.Controls.ShutdownMode.OnExplicitShutdown);
         return 0;
     }
+
+    [SupportedOSPlatform("windows")]
+    private static void CleanUpOnUninstall(VelopackApp velopack) =>
+        velopack.OnBeforeUninstallFastCallback(_ => Snipium.Platform.Windows.WindowsPlatform.RemoveFromStartup());
 
     // Named exactly this because Avalonia's XAML previewer looks it up by convention.
     public static AppBuilder BuildAvaloniaApp() =>
