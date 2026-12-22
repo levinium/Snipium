@@ -44,6 +44,24 @@
       "SHA1": "B717896F1B638348C869F1F59421DC61F15F3025",
       "SHA256": "E5D51B1D14D0B032066BF3F1FEE36FBB6CC2DE4719D44EA9618308D7B9CBE16E",
       "Size": 434836630
+    },
+    {
+      "PackageId": "Snipium",
+      "Version": "0.3.0",
+      "Type": "Full",
+      "FileName": "Snipium-0.3.0-osx-arm64-full.nupkg",
+      "SHA1": "68B2130015AAB5A163C39AEE1B3A7A49B8E91F58",
+      "SHA256": "936A8C9B9C0996928AFAC9AD682F7E1E77D0F98F08A9B8192461E30D770F67EA",
+      "Size": 434852273
+    },
+    {
+      "PackageId": "Snipium",
+      "Version": "0.3.0",
+      "Type": "Delta",
+      "FileName": "Snipium-0.3.0-osx-arm64-delta.nupkg",
+      "SHA1": "F0AD06B129742A2243FB0509B47AD7B894079F98",
+      "SHA256": "9F2C85476177A0268581D3CDD189154083BB19558F911A674522CE911B6BE309",
+      "Size": 202196
     }
   ]
 }
