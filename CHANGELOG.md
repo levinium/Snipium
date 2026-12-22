@@ -22,6 +22,13 @@ Numbering follows the usual three parts, `MAJOR.MINOR.PATCH`: PATCH for fixes on
 capability, MAJOR for a change that breaks an existing setup, such as settings that will not load
 or default shortcuts moving under someone who has learned them.
 
+## 0.2.1 — 21 December 2026
+
+- **Start with Windows** (or macOS, or Linux) now works from the first run. It showed as on, but
+  Snipium was only added to the system's start-up list after switching it off and on again.
+- Linux: the start-up entry points at the AppImage itself, not the temporary folder it runs from.
+- Windows: uninstalling removes Snipium from the start-up list.
+
 ## 0.2.0 — 21 December 2026
 
 ### Selecting an area
