@@ -5,7 +5,7 @@
     <OutputType>WinExe</OutputType>
     <AssemblyName>Snipium</AssemblyName>
     <RootNamespace>Snipium.App</RootNamespace>
-    <Version>0.2.2</Version>
+    <Version>0.3.0</Version>
     <Product>Snipium</Product>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <ApplicationManifest>app.manifest</ApplicationManifest>

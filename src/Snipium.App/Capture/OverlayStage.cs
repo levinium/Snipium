@@ -18,7 +18,9 @@ internal sealed class OverlayStage : IDisposable
 
     public IReadOnlyList<OverlayWindow> Windows { get; }
 
-    public static OverlayStage Create(OverlaySession session, AppSettings settings, IReadOnlyList<Screen> screens, IReadOnlyDictionary<Screen, PixelRect> map)
+    /// <param name="pointer">Reads where the pointer is right now, in desktop pixels.</param>
+    public static OverlayStage Create(OverlaySession session, AppSettings settings, IReadOnlyList<Screen> screens, IReadOnlyDictionary<Screen, PixelRect> map,
+        Func<(int X, int Y)?>? pointer = null)
     {
         if (OperatingSystem.IsWindows())
         {
@@ -26,7 +28,7 @@ internal sealed class OverlayStage : IDisposable
             var made = new List<OverlayWindow>();
             try
             {
-                compositor = new OverlayCompositor(session, settings);
+                compositor = new OverlayCompositor(session, settings, pointer);
                 foreach (var s in screens) made.Add(new OverlayWindow(session, settings, s, map[s], compositor));
                 compositor.Failed += e =>
                 {

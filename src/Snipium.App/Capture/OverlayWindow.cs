@@ -17,8 +17,6 @@ internal sealed class OverlayWindow : Window
     private readonly double _pixelsPerUnit;
     private OverlayView _view;
     private bool _composed;
-    private bool _spaceHeld;
-    private (int X, int Y) _last;
     private readonly PixelPoint _position;
 
     public OverlayWindow(OverlaySession session, AppSettings settings, Screen screen, Snipium.Core.Imaging.PixelRect desktopRect, OverlayCompositor? compositor = null)
@@ -34,9 +32,9 @@ internal sealed class OverlayWindow : Window
         Position = _position = screen.Bounds.Position;
         Width = screen.Bounds.Width / screen.Scaling;
         Height = screen.Bounds.Height / screen.Scaling;
-        // With the lens on the pointer the system pointer is hidden: it's drawn by the OS a frame
-        // or two ahead of the lens, which makes the lens look like it trails behind.
-        Cursor = new Cursor(settings.Magnifier == MagnifierStyle.Lens ? StandardCursorType.None : StandardCursorType.Cross);
+        // The system pointer is hidden: it's drawn by the OS a frame or two ahead of the overlay,
+        // which makes the lens and lines look like they trail behind.
+        Cursor = new Cursor(HidesPointer(settings) ? StandardCursorType.None : StandardCursorType.Cross);
         Background = Avalonia.Media.Brushes.Black;
         Title = "Snipium capture";
 
@@ -51,6 +49,11 @@ internal sealed class OverlayWindow : Window
             compositor.Add(TryGetPlatformHandle()?.Handle ?? throw new InvalidOperationException("The overlay window has no handle."), _view, desktopRect);
         }
     }
+
+    /// <summary>Whether the overlay itself shows where the pointer is. With neither the lens on it
+    /// nor a crosshair, the system pointer is all there is.</summary>
+    internal static bool HidesPointer(AppSettings settings) =>
+        settings.Magnifier == MagnifierStyle.Lens || settings.Crosshair != CrosshairStyle.Off;
 
     private OverlayView CreateView()
     {
@@ -100,11 +103,6 @@ internal sealed class OverlayWindow : Window
     private void Move(Point local)
     {
         var (x, y) = _view.ToDesktop(local);
-        if (_spaceHeld && _session.DragStart is not null)
-        {
-            _session.ShiftDragStart(x - _last.X, y - _last.Y);
-        }
-        _last = (x, y);
         _session.MoveCursor(x, y);
     }
 
@@ -135,8 +133,7 @@ internal sealed class OverlayWindow : Window
                 else _session.Cancel();
                 break;
             case Key.Enter:
-                if (_session.HoverWindow is not null) _session.ClickAtCursor();
-                else _session.FinishScreen();
+                _session.FinishScreen();
                 break;
             case Key.A when e.KeyModifiers.HasFlag(KeyModifiers.Control):
                 _session.FinishAllScreens();
@@ -145,14 +142,14 @@ internal sealed class OverlayWindow : Window
                 _session.PickColor();
                 break;
             case Key.Space:
-                _spaceHeld = true;
+                _session.MovesSelection = true;
                 break;
             case Key.Left or Key.Right or Key.Up or Key.Down:
                 // Nudges the magnifier one pixel (ten with Shift) for exact reading.
                 var step = e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? 10 : 1;
                 var dx = e.Key == Key.Left ? -step : e.Key == Key.Right ? step : 0;
                 var dy = e.Key == Key.Up ? -step : e.Key == Key.Down ? step : 0;
-                _session.MoveCursor(_session.CursorX + dx, _session.CursorY + dy);
+                _session.Nudge(dx, dy);
                 break;
             default:
                 base.OnKeyDown(e);
@@ -163,7 +160,7 @@ internal sealed class OverlayWindow : Window
 
     protected override void OnKeyUp(KeyEventArgs e)
     {
-        if (e.Key == Key.Space) _spaceHeld = false;
+        if (e.Key == Key.Space) _session.MovesSelection = false;
         base.OnKeyUp(e);
     }
 }

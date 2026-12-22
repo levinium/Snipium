@@ -114,7 +114,7 @@ internal sealed class TrayController : IDisposable
         }
         else if (_host.Updater.IsInstalled)
         {
-            menu.Add(Item("Check for updates", Symbol.ArrowSync, () => _ = _host.CheckForUpdatesAsync()));
+            menu.Add(Item("Check for updates…", Symbol.ArrowSync, () => _host.ShowUpdates()));
         }
 
         menu.Add(new NativeMenuItemSeparator());

@@ -104,9 +104,10 @@ path of the AppImage if it isn't on your `PATH`.
 ### Updates
 
 Installed copies keep themselves up to date. Snipium checks when it starts and every few hours, and
-whenever you choose **Check for Updates** in the tray menu. A new version downloads in the
-background, usually only the part that changed, and Snipium offers to restart into it. Nothing
-changes until you choose it.
+whenever you choose **Check for updates…** in the tray menu, which opens a small window that shows
+the check, then says you have the latest version or offers **Install and restart**. A new version
+downloads in the background, usually only the part that changed. Nothing changes until you choose it
+or quit Snipium.
 
 The check is one request for a public file in this repository (the list of releases, kept on its
 own branch), not for the release itself, so checking never counts as a download. Nothing about

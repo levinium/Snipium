@@ -1,8 +1,8 @@
+using System.Diagnostics;
 using System.Runtime.Versioning;
 using Avalonia;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
-using Avalonia.Threading;
 using Snipium.Core.Settings;
 using Snipium.Platform.Windows;
 using PixelRect = Snipium.Core.Imaging.PixelRect;
@@ -29,14 +29,29 @@ internal sealed class OverlayCompositor : IDisposable
     private readonly WindowsComposition.Surface _ring;
     private readonly WindowsComposition.Surface _outline;
     private readonly WindowsComposition.Surface _accent;
+    private readonly FrameClock _clock = new();
+    private readonly TimeSpan _refresh = FrameClock.RefreshPeriod();
+    private readonly Func<(int X, int Y)?>? _pointer;
+    private (int X, int Y)? _lastPointer;
+    /// <summary>What frames take to draw, averaged so that one slow frame doesn't hurry the next ones.</summary>
+    private TimeSpan _cost = TimeSpan.FromMilliseconds(5);
+    private static readonly TimeSpan LeastSpare = TimeSpan.FromMilliseconds(5);
+    /// <summary>How far ahead of the refresh a frame has to be ready. Grows when frames come too
+    /// late for theirs, then slowly shrinks again.</summary>
+    private TimeSpan _spare = LeastSpare;
+    private long _taken;
+    private long _started;
+    private Task _following = Task.CompletedTask;
     private Task _waiting = Task.CompletedTask;
     private bool _stale;
     private bool _stopped;
 
-    public OverlayCompositor(OverlaySession session, AppSettings settings)
+    public OverlayCompositor(OverlaySession session, AppSettings settings, Func<(int X, int Y)?>? pointer = null)
     {
         _session = session;
         _settings = settings;
+        _pointer = pointer;
+        _lastPointer = pointer?.Invoke();
         try
         {
             var (ring, outline, accent) = OverlayView.LineColours(settings);
@@ -56,8 +71,12 @@ internal sealed class OverlayCompositor : IDisposable
     /// ordinary way from here on.</summary>
     public event Action<Exception>? Failed;
 
-    /// <summary>Completes when the last frame sent has been taken up by Windows.</summary>
-    internal Task Shown => _waiting;
+    /// <summary>For the frame-time check in tools: how old the pointer's position was when
+    /// Windows took each frame up.</summary>
+    internal event Action<TimeSpan>? Taken;
+
+    /// <summary>Completes when Windows has taken up everything that changed so far.</summary>
+    internal Task Shown => _following;
 
     public void Add(nint hwnd, OverlayView view, PixelRect area) => _monitors.Add(new Monitor(this, hwnd, view, area));
 
@@ -66,20 +85,44 @@ internal sealed class OverlayCompositor : IDisposable
     {
         Present();
         _session.Changed += OnChanged;
+        _following = FollowAsync(sent: true);
     }
 
     private void OnChanged(object? sender, EventArgs e)
     {
-        if (_stopped) return;
-        // One frame at a time: a mouse can report far more often than the screen refreshes.
-        if (!_waiting.IsCompleted)
-        {
-            _stale = true;
-            return;
-        }
+        _stale = true;
+        if (!_stopped && _following.IsCompleted) _following = FollowAsync(sent: false);
+    }
+
+    /// <summary>
+    /// One frame per refresh for as long as things change, each started as late as it can be. A
+    /// frame sent straight after the last one waits nearly a whole refresh for Windows to take it
+    /// up, and the lines trail the hand by that much; sent just before, they show where the
+    /// pointer is now.
+    /// </summary>
+    private async Task FollowAsync(bool sent)
+    {
         try
         {
-            Present();
+            while (sent || _stale)
+            {
+                if (!sent)
+                {
+                    var start = NextStart();
+                    await (_waiting = Task.Run(() => _clock.WaitUntil(start)));
+                    if (_stopped) return;
+                    Present();
+                }
+                sent = false;
+                await (_waiting = Task.Run(_composition.WaitForCommit));
+                if (_stopped) return;
+                _taken = Stopwatch.GetTimestamp();
+                var age = Stopwatch.GetElapsedTime(_started, _taken);
+                var late = age > _cost + _spare + _refresh / 2;
+                _spare = late ? _spare + TimeSpan.FromMilliseconds(1) : _spare - TimeSpan.FromMilliseconds(0.01);
+                _spare = _spare < LeastSpare ? LeastSpare : _spare > _refresh ? _refresh : _spare;
+                Taken?.Invoke(age);
+            }
         }
         catch (Exception error)
         {
@@ -87,18 +130,38 @@ internal sealed class OverlayCompositor : IDisposable
         }
     }
 
+    /// <summary>When to start the next frame, counting refreshes from the last one Windows took.
+    /// Already past, so at once, when drawing takes about as long as a refresh.</summary>
+    private long NextStart()
+    {
+        var now = Stopwatch.GetTimestamp();
+        var since = Stopwatch.GetElapsedTime(_taken, now);
+        // The count drifts, so after a rest the first frame goes out at once.
+        if (since > TimeSpan.FromSeconds(1)) return now;
+        var next = (Math.Floor(since / _refresh) + 1) * _refresh;
+        return _taken + (long)((next - _cost - _spare).TotalSeconds * Stopwatch.Frequency);
+    }
+
     private void Present()
     {
+        _started = Stopwatch.GetTimestamp();
+        FollowPointer();
         _stale = false;
         foreach (var m in _monitors) m.Update();
         _composition.Commit();
-        _waiting = Task.Run(_composition.WaitForCommit);
-        _waiting.ContinueWith(t => Dispatcher.UIThread.Post(() =>
-        {
-            if (_stopped) return;
-            if (t.Exception is { } error) Fail(error);
-            else if (_stale) OnChanged(null, EventArgs.Empty);
-        }, DispatcherPriority.Render), TaskScheduler.Default);
+        var took = Stopwatch.GetElapsedTime(_started);
+        _cost += (took - _cost) * 0.1;
+    }
+
+    /// <summary>Takes the pointer from Windows itself: the last move Avalonia passed on may have
+    /// been waiting its turn for a while.</summary>
+    private void FollowPointer()
+    {
+        if (_pointer?.Invoke() is not { } at) return;
+        // The arrow keys' position holds until the pointer really moves.
+        if (at == _lastPointer && _session.IsNudged) return;
+        _lastPointer = at;
+        _session.MoveCursor(at.X, at.Y);
     }
 
     private void Fail(Exception error)
@@ -123,6 +186,7 @@ internal sealed class OverlayCompositor : IDisposable
             // The device is gone; it can still be released.
         }
         _composition.Dispose();
+        _clock.Dispose();
     }
 
     private WindowsComposition.Surface Solid(Color c)
@@ -169,8 +233,9 @@ internal sealed class OverlayCompositor : IDisposable
             _bright = root.AddChild();
             _border = Four(root);
             _pill = new Picture(owner, root);
-            _outlines = Four(root);
-            _lines = Four(root);
+            // The four arms, then the mark in the middle.
+            _outlines = [.. Four(root), root.AddChild()];
+            _lines = [.. Four(root), root.AddChild()];
             _hints = new Picture(owner, root);
             _tagX = new Picture(owner, root);
             _tagY = new Picture(owner, root);
@@ -230,18 +295,27 @@ internal sealed class OverlayCompositor : IDisposable
             // Whole pixels, so the lines are as crisp at 150% as at 100%.
             var line = Math.Max(1, (int)scale);
             var side = Math.Max(1, (int)Math.Round(scale, MidpointRounding.AwayFromZero));
+            // Halves always go the same way, or the lines would shake as the pointer moves.
+            static int Pixel(double at) => (int)Math.Floor(at + 0.25);
             void Arm(int i, double from, double to, bool horizontal)
             {
-                var a = (int)Math.Round(from * scale);
-                var length = (int)Math.Round(to * scale) - a;
+                var a = Pixel(from * scale);
+                var length = Pixel(to * scale) - a;
                 PixelRect Strip(int thickness)
                 {
-                    var across = (int)Math.Round((horizontal ? centre.Y : centre.X) * scale - line / 2.0) - (thickness - line) / 2;
+                    var across = Pixel((horizontal ? centre.Y : centre.X) * scale - line / 2.0) - (thickness - line) / 2;
                     return !shown ? default : horizontal ? new PixelRect(a, across, length, thickness) : new PixelRect(across, a, thickness, length);
                 }
                 Put(_outlines[i], _owner._outline, Strip(line + 2 * side));
                 Put(_lines[i], _owner._ring, Strip(line));
             }
+            PixelRect Middle(int size)
+            {
+                int From(double at) => Pixel(at * scale - line / 2.0) - (size - line) / 2;
+                return _view.MarksCentre ? new PixelRect(From(centre.X), From(centre.Y), size, size) : default;
+            }
+            Put(_outlines[4], _owner._outline, Middle(line + 2 * side));
+            Put(_lines[4], _owner._ring, Middle(line));
             Arm(0, Math.Max(0, centre.X - reach), centre.X - gap, true);
             Arm(1, centre.X + gap, Math.Min(_area.Width / scale, centre.X + reach), true);
             Arm(2, Math.Max(0, centre.Y - reach), centre.Y - gap, false);

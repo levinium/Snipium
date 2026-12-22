@@ -22,6 +22,23 @@ Numbering follows the usual three parts, `MAJOR.MINOR.PATCH`: PATCH for fixes on
 capability, MAJOR for a change that breaks an existing setup, such as settings that will not load
 or default shortcuts moving under someone who has learned them.
 
+## 0.3.0 — 22 December 2026
+
+- **Check for updates…** in the tray opens a small window that shows the check, then says you have
+  the latest version or downloads the new one and offers to install it and restart.
+- On Windows the crosshair keeps closer to the mouse. Each frame is now drawn just before the
+  screen refreshes, from where the pointer is at that moment, instead of up to a whole refresh
+  earlier.
+- The crosshair sits exactly on the pointer's pixel at every display scale. Above 100% it could be
+  a pixel or two off and move in uneven steps.
+- The mouse pointer is hidden whenever the crosshair is on, not only with the magnifier on the
+  pointer, so nothing on screen moves ahead of the lines. A small mark shows the exact pixel.
+- The bar at the top while capturing is redrawn: keys look like keys, and the mouse actions have
+  their own icons.
+- Enter while capturing always takes the whole screen, as the bar says. Over a window it used to
+  take only the window, which a click does.
+- A download that fails is no longer reported as a failed check for updates.
+
 ## 0.2.2 — 22 December 2026
 
 - Selecting an area is smooth on large and multiple monitors. With three 4K monitors on an

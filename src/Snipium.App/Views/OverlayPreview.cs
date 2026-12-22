@@ -59,7 +59,7 @@ internal sealed class OverlayPreview : Border, IDisposable
     /// <summary>Redraws after a setting changed.</summary>
     public void Refresh()
     {
-        Cursor = new Avalonia.Input.Cursor(_settings.Magnifier == MagnifierStyle.Lens
+        Cursor = new Avalonia.Input.Cursor(OverlayWindow.HidesPointer(_settings)
             ? Avalonia.Input.StandardCursorType.None : Avalonia.Input.StandardCursorType.Cross);
         _view.Refresh();
     }

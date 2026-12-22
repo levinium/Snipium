@@ -122,7 +122,7 @@ internal sealed class CaptureController(AppHost host)
         var screens = (_screensHelper ??= new Window()).Screens.All;
         var map = ScreenMapping.Map(screens, snapshot);
         if (host.Platform.Capture.GetCursorPosition() is { } c) session.MoveCursor(c.X, c.Y);
-        using var stage = OverlayStage.Create(session, Settings, screens, map);
+        using var stage = OverlayStage.Create(session, Settings, screens, map, host.Platform.Capture.GetCursorPosition);
         var overlays = stage.Windows;
 
         foreach (var o in overlays) o.Show();

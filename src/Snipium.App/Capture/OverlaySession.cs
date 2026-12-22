@@ -51,7 +51,9 @@ internal sealed class OverlaySession : IDisposable
         var b = Snapshot.Bounds;
         x = Math.Clamp(x, b.X, b.Right - 1);
         y = Math.Clamp(y, b.Y, b.Bottom - 1);
+        IsNudged = false;
         if (HasCursor && x == CursorX && y == CursorY) return;
+        if (MovesSelection && DragStart is { } from) DragStart = (from.X + x - CursorX, from.Y + y - CursorY);
         CursorX = x;
         CursorY = y;
         HasCursor = true;
@@ -68,14 +70,18 @@ internal sealed class OverlaySession : IDisposable
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
-    /// <summary>Holding Space while dragging moves the whole selection instead of resizing it.</summary>
-    public void ShiftDragStart(int dx, int dy)
+    /// <summary>Moves the crosshair with the keyboard, away from the real pointer.</summary>
+    public void Nudge(int dx, int dy)
     {
-        if (DragStart is not { } s) return;
-        DragStart = (s.X + dx, s.Y + dy);
-        Selection = PixelRect.FromCorners(DragStart.Value.X, DragStart.Value.Y, CursorX, CursorY);
-        Changed?.Invoke(this, EventArgs.Empty);
+        MoveCursor(CursorX + dx, CursorY + dy);
+        IsNudged = true;
     }
+
+    /// <summary>The crosshair is where the arrow keys put it, not where the pointer is.</summary>
+    public bool IsNudged { get; private set; }
+
+    /// <summary>Holding Space while dragging moves the whole selection instead of resizing it.</summary>
+    public bool MovesSelection { get; set; }
 
     public void BeginDrag()
     {

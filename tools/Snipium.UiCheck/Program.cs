@@ -109,6 +109,77 @@ using (var session = new OverlaySession(snapshot, windows, OverlayPurpose.Image)
     Check(session.Result.Result?.Window?.Handle == 1, "a click captures the window under the pointer");
 }
 
+// The hint bar in each colour style, and on a screen too narrow for all of it.
+foreach (var (colour, dark, width) in new[] { (OverlayColour.Theme, true, 1600), (OverlayColour.Theme, false, 1600), (OverlayColour.Accent, true, 1600), (OverlayColour.Black, true, 1600), (OverlayColour.Theme, true, 520) })
+{
+    app.RequestedThemeVariant = dark ? Avalonia.Styling.ThemeVariant.Dark : Avalonia.Styling.ThemeVariant.Light;
+    using var session = new OverlaySession(snapshot, [], OverlayPurpose.Image);
+    var view = new OverlayView(session, new AppSettings { OverlayColour = colour }, new PixelPoint(0, 0), 1);
+    var win = new Window { Width = width, Height = 420, Content = view };
+    win.Show();
+    session.MoveCursor(width / 2, 300);
+    Shot($"04-hints-{colour}-{(dark ? "dark" : "light")}-{width}".ToLowerInvariant(), win);
+    var bar = view.LayOutHints()!.Value.Area;
+    Check(bar.X >= -16 && bar.Right <= width + 16, $"the hint bar fits a screen {width} wide ({bar.Width:F0})");
+
+    // The Windows overlay draws it straight to a bitmap at the screen's scale, where Avalonia 12.1
+    // misplaces what follows some shapes: nothing solid may land outside the bar itself.
+    foreach (var scale in new[] { 1, 1.25, 1.5, 1.75, 2, 2.5, 3 })
+    {
+        var (bw, bh) = ((int)(bar.Width * scale), (int)(bar.Height * scale));
+        using var direct = new Avalonia.Media.Imaging.RenderTargetBitmap(new PixelSize(bw, bh), new Vector(96 * scale, 96 * scale));
+        view.LayOutHints()!.Value.DrawInto(direct, (int)(bar.X * scale), (int)(bar.Y * scale), scale);
+        var drawn = new byte[bw * bh * 4];
+        var pinned = System.Runtime.InteropServices.GCHandle.Alloc(drawn, System.Runtime.InteropServices.GCHandleType.Pinned);
+        direct.CopyPixels(new Avalonia.PixelRect(0, 0, bw, bh), pinned.AddrOfPinnedObject(), drawn.Length, bw * 4);
+        pinned.Free();
+        var solidBelow = 0;
+        for (var i = (int)((bar.Height - 20) * scale) * bw; i < bw * bh; i++) if (drawn[i * 4 + 3] > 0xC0) solidBelow++;
+        Check(solidBelow == 0, $"the hint bar is drawn in one piece at {scale * 100}% ({solidBelow} stray pixels)");
+    }
+    win.Close();
+}
+app.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Default;
+
+// Without the lens on it, the pointer's own pixel is marked: the system pointer is hidden.
+foreach (var magnifier in new[] { MagnifierStyle.Beside, MagnifierStyle.Off, MagnifierStyle.Lens })
+{
+    foreach (var crosshair in new[] { CrosshairStyle.Full, CrosshairStyle.Off })
+    {
+        using var session = new OverlaySession(snapshot, [], OverlayPurpose.Image);
+        var look = new AppSettings { Magnifier = magnifier, Crosshair = crosshair };
+        var view = new OverlayView(session, look, new PixelPoint(0, 0), 1);
+        var win = new Window { Width = 1600, Height = 900, Content = view };
+        win.Show();
+        session.MoveCursor(1200, 500);
+        if (crosshair == CrosshairStyle.Full) Shot($"05-pointer-{magnifier}".ToLowerInvariant(), win);
+        var hidden = OverlayWindow.HidesPointer(look);
+        Check(hidden == (magnifier == MagnifierStyle.Lens || crosshair == CrosshairStyle.Full) && (!hidden || view.MarksCentre || magnifier == MagnifierStyle.Lens),
+            $"magnifier {magnifier}, crosshair {crosshair}: something always shows where the pointer is");
+        win.Close();
+    }
+}
+
+// Space moves the selection; the arrow keys hold the crosshair until the pointer moves.
+using (var session = new OverlaySession(snapshot, [], OverlayPurpose.Image))
+{
+    var b = snapshot.Bounds;
+    session.MoveCursor(b.X + 100, b.Y + 100);
+    session.BeginDrag();
+    session.MoveCursor(b.X + 200, b.Y + 180);
+    var size = session.Selection!.Value;
+    session.MovesSelection = true;
+    session.MoveCursor(b.X + 230, b.Y + 190);
+    Check(session.Selection == size.Offset(30, 10), $"Space moves the selection without resizing it ({size} to {session.Selection})");
+    session.MovesSelection = false;
+    session.MoveCursor(b.X + 240, b.Y + 190);
+    Check(session.Selection is { } r && r.Width == size.Width + 10 && r.Height == size.Height, "letting go of Space resizes it again");
+    session.Nudge(1, 0);
+    var nudged = session.IsNudged && session.CursorX == b.X + 241;
+    session.MoveCursor(b.X + 50, b.Y + 50);
+    Check(nudged && !session.IsNudged, "the arrow keys' position holds until the pointer moves");
+}
+
 using (var session = new OverlaySession(snapshot, [], OverlayPurpose.Text))
 {
     var view = new OverlayView(session, host.Settings, new PixelPoint(0, 0), 1);
@@ -554,6 +625,65 @@ toast.Show();
 Shot("31-toast", toast);
 toast.Close();
 
+// ---- Check for updates, against a made-up feed ----
+foreach (var dark in new[] { false, true })
+{
+    app.RequestedThemeVariant = dark ? Avalonia.Styling.ThemeVariant.Dark : Avalonia.Styling.ThemeVariant.Light;
+    var theme = dark ? "dark" : "light";
+    var packages = Directory.CreateDirectory(Path.Combine(work, $"packages-{theme}")).FullName;
+    var feed = new FakeFeed();
+    var updater = new Updater(() => new Velopack.UpdateManager(feed, null, new Velopack.Locators.TestVelopackLocator("Snipium", "0.2.2", packages)));
+    updater.Start(automatic: false);
+    var restarts = 0;
+    var win = new UpdateWindow(updater, () => restarts++);
+    string Texts() => string.Join(" | ", win.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text));
+    Button? Named(string text) => win.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.IsEffectivelyVisible && Equals(b.Content, text));
+    void Until(Func<bool> done) { for (var i = 0; i < 100 && !done(); i++) Pump(50); }
+
+    _ = updater.CheckNowAsync();
+    win.Show();
+    Pump(100);
+    Shot($"34-update-checking-{theme}", win);
+    var closeAt = Named("Close")!.TranslatePoint(default, win);
+    Check(Texts().Contains("Checking for updates") && win.GetVisualDescendants().OfType<ProgressBar>().Single().IsEffectivelyVisible, $"update window says it's checking ({theme})");
+
+    feed.Answer.SetResult(null);
+    Until(() => updater.State != UpdateState.Checking);
+    Shot($"35-update-latest-{theme}", win);
+    Check(Texts().Contains("You have the latest version") && Named("Install and restart") is null, $"update window says this is the latest version ({theme})");
+
+    feed.Answer = new();
+    feed.Answer.SetException(new HttpRequestException("offline"));
+    _ = updater.CheckNowAsync();
+    Until(() => updater.State == UpdateState.CheckFailed);
+    Shot($"36-update-failed-{theme}", win);
+    Check(Texts().Contains("Couldn't check for updates") && Named("Try again") is not null, $"update window says the check failed ({theme})");
+
+    feed.Answer = new();
+    feed.Answer.SetResult("9.9.9");
+    Named("Try again")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+    Until(() => updater.Progress == 40);
+    Shot($"37-update-downloading-{theme}", win);
+    Check(updater.State == UpdateState.Downloading && Texts().Contains("Downloading Snipium 9.9.9") && win.GetVisualDescendants().OfType<ProgressBar>().Single().Value == 40,
+        $"trying again finds the update and shows its download ({theme}, {updater.State} {updater.Progress})");
+
+    feed.Finish.SetException(new HttpRequestException("cut off"));
+    Until(() => updater.State == UpdateState.DownloadFailed);
+    Check(Texts().Contains("Couldn't download Snipium 9.9.9"), $"update window says the download failed, not the check ({theme})");
+
+    feed.Finish = new();
+    feed.Finish.SetResult();
+    _ = updater.CheckNowAsync();
+    Until(() => updater.State is UpdateState.Ready or UpdateState.DownloadFailed);
+    Shot($"38-update-ready-{theme}", win);
+    Check(updater.ReadyVersion == "9.9.9" && Texts().Contains("Snipium 9.9.9 is ready to install"), $"update window offers the downloaded update ({theme}, {updater.State})");
+    Named("Install and restart")?.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+    Check(restarts == 1, $"its button restarts into the update ({theme})");
+    Check(Named("Close")!.TranslatePoint(default, win) == closeAt, $"Close stays in the same place throughout ({theme})");
+    win.Close();
+}
+app.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Light;
+
 // ---- Shutter sound (the built-in recording) ----
 {
     var wav = Snipium.Core.Platform.ShutterSound.Wav;
@@ -615,4 +745,39 @@ static PixelImage FakeDesktop(int w, int h)
     var image = new PixelImage(w, h);
     System.Runtime.InteropServices.Marshal.Copy(bmp.GetPixels(), image.Pixels, 0, image.Pixels.Length);
     return image;
+}
+
+/// <summary>An update feed that answers when told to.</summary>
+sealed class FakeFeed : Velopack.Sources.IUpdateSource
+{
+    private static readonly byte[] Package = Enumerable.Range(0, 4096).Select(i => (byte)i).ToArray();
+
+    /// <summary>The version on offer; null for none.</summary>
+    public TaskCompletionSource<string?> Answer = new();
+    public TaskCompletionSource Finish = new();
+
+    public async Task<Velopack.VelopackAssetFeed> GetReleaseFeed(Velopack.Logging.IVelopackLogger logger, string? appId, string channel, Guid? stagingId = null, Velopack.VelopackAsset? latestLocalRelease = null)
+    {
+        var version = await Answer.Task ?? "0.2.2";
+        return new Velopack.VelopackAssetFeed
+        {
+            Assets =
+            [
+                new Velopack.VelopackAsset
+                {
+                    PackageId = "Snipium", Version = Velopack.SemanticVersion.Parse(version), Type = Velopack.VelopackAssetType.Full,
+                    FileName = $"Snipium-{version}-full.nupkg", Size = Package.Length,
+                    SHA1 = Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(Package)),
+                    SHA256 = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Package)),
+                },
+            ],
+        };
+    }
+
+    public async Task DownloadReleaseEntry(Velopack.Logging.IVelopackLogger logger, Velopack.VelopackAsset releaseEntry, string localFile, Action<int> progress, CancellationToken cancelToken = default)
+    {
+        progress(40);
+        await Finish.Task;
+        await File.WriteAllBytesAsync(localFile, Package, cancelToken);
+    }
 }

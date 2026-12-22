@@ -26,6 +26,7 @@ internal sealed class AppHost
     private readonly Lazy<IAiServices> _ai;
     private SettingsWindow? _settingsWindow;
     private HistoryWindow? _historyWindow;
+    private UpdateWindow? _updateWindow;
 
     /// <param name="desktop">Null only in the headless UI check.</param>
     /// <param name="platform">The OS back-end; the UI check passes a do-nothing one.</param>
@@ -206,6 +207,21 @@ internal sealed class AppHost
         _historyWindow = new HistoryWindow(this);
         _historyWindow.Closed += (_, _) => _historyWindow = null;
         ForegroundHelper.BringToFront(_historyWindow);
+    }
+
+    /// <summary>Checks for updates in a window that shows how it goes.</summary>
+    public void ShowUpdates()
+    {
+        // Joins a check that's already running. First, so the window opens on "Checking".
+        _ = Updater.CheckNowAsync();
+        if (_updateWindow is { } open)
+        {
+            ForegroundHelper.BringToFront(open);
+            return;
+        }
+        _updateWindow = new UpdateWindow(Updater, RestartToUpdate);
+        _updateWindow.Closed += (_, _) => _updateWindow = null;
+        ForegroundHelper.BringToFront(_updateWindow);
     }
 
     public EditorWindow OpenEditor(PixelImage image, string? path = null, string? historyId = null)

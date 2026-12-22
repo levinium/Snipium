@@ -42,6 +42,7 @@ internal sealed class OverlayView : Panel
 
     public static readonly Color VeilColour = Color.FromArgb(0x78, 0, 0, 0);
     private static readonly IBrush Veil = new SolidColorBrush(VeilColour);
+    private static readonly Typeface Ui = new(FontFamily.Default, FontStyle.Normal, FontWeight.Medium);
     private static readonly Typeface UiBold = new(FontFamily.Default, FontStyle.Normal, FontWeight.SemiBold);
     private static readonly Typeface Mono = new(new FontFamily("Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono, monospace"));
 
@@ -221,12 +222,8 @@ internal sealed class OverlayView : Panel
 
     internal bool ShowsHints => CursorIsHere && _session.DragStart is null && _session.Selection is null;
 
-    /// <summary>The middle of the layout unit the pointer is in.</summary>
-    private Point Centre()
-    {
-        var cursor = ToLocal(_session.CursorX, _session.CursorY);
-        return new Point(Math.Floor(cursor.X) + 0.5, Math.Floor(cursor.Y) + 0.5);
-    }
+    /// <summary>The middle of the screen pixel the pointer is on, at any display scale.</summary>
+    private Point Centre() => ToLocal(_session.CursorX, _session.CursorY) + new Point(0.5 / Scale, 0.5 / Scale);
 
     private double Diameter() => _settings.MagnifierSize switch
     {
@@ -242,6 +239,9 @@ internal sealed class OverlayView : Panel
         var gap = CursorIsHere && _settings.Magnifier == MagnifierStyle.Lens ? Diameter() / 2 + 3 : 5;
         return (Centre(), gap, _settings.Crosshair == CrosshairStyle.Short ? gap + 16 : double.PositiveInfinity);
     }
+
+    /// <summary>Whether the crosshair marks the pointer's own pixel; the lens on it does so itself.</summary>
+    internal bool MarksCentre => CursorIsHere && _settings.Crosshair != CrosshairStyle.Off && _settings.Magnifier != MagnifierStyle.Lens;
 
     /// <summary>A thin line in the ring's colour on a contrasting outline, readable on anything.</summary>
     private void DrawCrosshair(DrawingContext ctx, bool horizontal)
@@ -261,6 +261,11 @@ internal sealed class OverlayView : Panel
         {
             Segment(new Point(Math.Max(0, c.X - reach), c.Y), new Point(c.X - gap, c.Y));
             Segment(new Point(c.X + gap, c.Y), new Point(Math.Min(bounds.Width, c.X + reach), c.Y));
+            if (MarksCentre)
+            {
+                ctx.FillRectangle(outline.Brush!, new Rect(c.X - 1.5, c.Y - 1.5, 3, 3));
+                ctx.FillRectangle(line.Brush!, new Rect(c.X - 0.5, c.Y - 0.5, 1, 1));
+            }
         }
         else
         {
@@ -402,21 +407,98 @@ internal sealed class OverlayView : Panel
         LayOutHints()?.Draw(ctx);
     }
 
+    /// <summary>What a hint starts with: a key to press, or a picture of what the mouse does.</summary>
+    private enum HintMark { Key, Drag, Click }
+
+    private static readonly (HintMark Mark, string Key, string Label)[] ImageHints =
+    [
+        (HintMark.Drag, "", "Drag to select"),
+        (HintMark.Click, "", "Click a window"),
+        (HintMark.Key, "Enter", "Whole screen"),
+        (HintMark.Key, "C", "Copy colour"),
+        (HintMark.Key, "Esc", "Cancel"),
+    ];
+
+    private static readonly (HintMark Mark, string Key, string Label)[] TextHints =
+    [
+        (HintMark.Drag, "", "Drag over text to copy it"),
+        (HintMark.Key, "Esc", "Cancel"),
+    ];
+
+    /// <summary>The bar at the top: what the mouse does, then the keys, drawn as keys.</summary>
     internal Piece? LayOutHints()
     {
         if (!ShowsHints) return null;
+        const double height = 44, edge = 16, apart = 28, icon = 18, keyHeight = 24, markToLabel = 8;
         var scheme = Colours();
-        var text = _session.Purpose == OverlayPurpose.Text
-            ? "Drag over text to copy it   ·   Esc cancel"
-            : "Drag to select   ·   Click a window   ·   Enter whole screen   ·   C copy colour   ·   Esc cancel";
-        var ft = Format(text, UiBold, 13, scheme.Text);
-        var w = ft.Width + 28;
-        var rect = new Rect((Screen.Width - w) / 2, 18, w, 34);
-        return new Piece(rect.Inflate(1), ctx =>
+        var ink = ((ISolidColorBrush)scheme.Text).Color;
+        IBrush Tint(byte alpha) => new SolidColorBrush(Color.FromArgb(alpha, ink.R, ink.G, ink.B));
+
+        var hints = (_session.Purpose == OverlayPurpose.Text ? TextHints : ImageHints).Select(h =>
         {
-            ctx.DrawRectangle(scheme.Panel, null, new RoundedRect(rect, 17));
-            ctx.DrawText(ft, new Point(rect.X + 14, rect.Y + (34 - ft.Height) / 2));
+            var key = h.Mark == HintMark.Key ? Format(h.Key, UiBold, 12, scheme.Text) : null;
+            var label = Format(h.Label, Ui, 13, scheme.Text);
+            // A single letter gets a square key.
+            var mark = key is null ? icon : Math.Max(keyHeight, Math.Ceiling(key.Width) + 16);
+            return (h.Mark, Key: key, Label: label, MarkWidth: mark, Width: mark + markToLabel + Math.Ceiling(label.Width));
+        }).ToList();
+        double Total() => 2 * edge + hints.Sum(h => h.Width) + apart * (hints.Count - 1);
+        // On a narrow screen the keys matter most; the mouse is easily guessed.
+        while (hints.Count > 1 && Total() > Screen.Width - 16) hints.RemoveAt(0);
+
+        var width = Total();
+        var bar = new Rect(Math.Round((Screen.Width - width) / 2), 16, width, height);
+        var middle = bar.Center.Y;
+        return new Piece(bar.Inflate(new Thickness(16, 12, 16, 22)), ctx =>
+        {
+            ctx.DrawRectangle(scheme.Panel, null, new RoundedRect(bar, 12));
+            ctx.DrawRectangle(null, new Pen(Tint(0x2E), 1), new RoundedRect(bar.Deflate(0.5), 11.5));
+            var x = bar.X + edge;
+            for (var i = 0; i < hints.Count; i++)
+            {
+                var h = hints[i];
+                if (i > 0) ctx.FillRectangle(Tint(0x2E), new Rect(Math.Round(x - apart / 2), middle - 9, 1, 18));
+                var mark = new Rect(x, middle - (h.Key is null ? icon : keyHeight) / 2, h.MarkWidth, h.Key is null ? icon : keyHeight);
+                if (h.Key is { } key)
+                {
+                    // The key's side showing under its face is what makes it read as a key.
+                    ctx.DrawRectangle(Tint(0x66), null, new RoundedRect(mark, 5));
+                    var face = mark.Deflate(new Thickness(1, 1, 1, 3));
+                    ctx.DrawRectangle(scheme.Panel, null, new RoundedRect(face, 4));
+                    ctx.DrawRectangle(Tint(0x24), null, new RoundedRect(face, 4));
+                    ctx.DrawText(key, new Point(face.Center.X - key.Width / 2, face.Center.Y - key.Height / 2));
+                }
+                else if (h.Mark == HintMark.Drag)
+                {
+                    DrawDragIcon(ctx, mark, scheme);
+                }
+                else
+                {
+                    DrawWindowIcon(ctx, mark, scheme);
+                }
+                ctx.DrawText(h.Label, new Point(mark.Right + markToLabel, middle - h.Label.Height / 2));
+                x += h.Width + apart;
+            }
+            // Last, though it only falls outside the bar: drawn straight to a bitmap, Avalonia 12.1
+            // misplaces what follows a shadow.
+            var shadow = new BoxShadow { OffsetY = 4, Blur = 16, Color = Color.FromArgb(0x59, 0, 0, 0) };
+            ctx.DrawRectangle(Brushes.Transparent, null, new RoundedRect(bar, 12), new BoxShadows(shadow));
         });
+    }
+
+    /// <summary>A dashed selection with a handle at the corner being dragged.</summary>
+    private static void DrawDragIcon(DrawingContext ctx, Rect r, Scheme scheme)
+    {
+        ctx.DrawRectangle(null, new Pen(scheme.Text, 1.5, new DashStyle([2, 1.6], 0)), new RoundedRect(r.Deflate(new Thickness(1.5, 2.5, 3.5, 3.5)), 1.5));
+        ctx.DrawEllipse(scheme.Accent, null, new Point(r.Right - 3.5, r.Bottom - 3.5), 3.5, 3.5);
+    }
+
+    /// <summary>A window with its title bar.</summary>
+    private static void DrawWindowIcon(DrawingContext ctx, Rect r, Scheme scheme)
+    {
+        var frame = r.Deflate(new Thickness(1, 2.5));
+        ctx.DrawRectangle(scheme.Accent, null, new RoundedRect(new Rect(frame.X, frame.Y, frame.Width, 4.5), new CornerRadius(2.5, 2.5, 0, 0)));
+        ctx.DrawRectangle(null, new Pen(scheme.Text, 1.5), new RoundedRect(frame, 2.5));
     }
 
     private Piece LayOutPill(string text, Point at, bool above)
