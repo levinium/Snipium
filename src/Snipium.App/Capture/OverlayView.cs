@@ -4,33 +4,64 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
+using Snipium.Core.Platform;
 using Snipium.Core.Settings;
 
 namespace Snipium.App.Capture;
 
 /// <summary>
 /// Draws one monitor's part of the overlay: the frozen desktop, a dim veil with the selection
-/// (or the window under the pointer) cut out, the crosshair, and — on the monitor the pointer
-/// is on — the pixel magnifier with position, size and colour.
+/// (or the window under the pointer) undimmed, and — on the monitor the pointer is on — the
+/// crosshair and the pixel magnifier with position, size and colour.
 /// </summary>
 internal sealed class OverlayView : Panel
 {
-    /// <summary>One layer of the overlay. The frozen desktop is its own layer, drawn once, so a
-    /// pointer move only redraws the veil, crosshair and lens on top of it.</summary>
+    /// <summary>One layer of the overlay. Avalonia repaints the box round everything a changed
+    /// layer drew, with all the layers under it, so anything that moves by itself is its own
+    /// layer: a pointer move then repaints two thin lines, the lens and the tags rather than
+    /// every pixel of every monitor.</summary>
     private sealed class Layer(Action<DrawingContext> draw) : Control
     {
         public override void Render(DrawingContext ctx) => draw(ctx);
     }
 
-    private static readonly IBrush Veil = new SolidColorBrush(Color.FromArgb(0x78, 0, 0, 0));
+    /// <summary>A small part of the overlay: the box it stays inside, and how to draw it.</summary>
+    internal readonly record struct Piece(Rect Area, Action<DrawingContext> Draw)
+    {
+        /// <summary>Draws it by itself into a bitmap whose top-left is at (x, y) device pixels.</summary>
+        public void DrawInto(RenderTargetBitmap bitmap, int x, int y, double scale)
+        {
+            using var ctx = bitmap.CreateDrawingContext(clear: true);
+            using (ctx.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = BitmapInterpolationMode.None }))
+            using (ctx.PushTransform(Matrix.CreateTranslation(-x / scale, -y / scale)))
+            {
+                Draw(ctx);
+            }
+        }
+    }
+
+    public static readonly Color VeilColour = Color.FromArgb(0x78, 0, 0, 0);
+    private static readonly IBrush Veil = new SolidColorBrush(VeilColour);
     private static readonly Typeface UiBold = new(FontFamily.Default, FontStyle.Normal, FontWeight.SemiBold);
     private static readonly Typeface Mono = new(new FontFamily("Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono, monospace"));
 
     private readonly OverlaySession _session;
     private readonly AppSettings _settings;
-    private readonly Layer _marks;
+    private readonly Size? _size;
+    private readonly Layer? _highlight;
+    private readonly Layer? _hints;
+    /// <summary>The crosshair's two lines, which show on every monitor they cross.</summary>
+    private readonly Layer[] _lines = [];
+    /// <summary>What shows only on the pointer's monitor: the two tags and the lens.</summary>
+    private readonly Layer[] _pointerLayers = [];
+    /// <summary>What the last paint of these layers showed.</summary>
+    private (Rect? Area, WindowInfo? Window) _shownHighlight;
+    private bool _shownHints;
+    private bool _shownPointer;
 
-    public OverlayView(OverlaySession session, AppSettings settings, PixelPoint origin, double scale)
+    /// <param name="size">The size to draw for, where it's known before the layout runs.</param>
+    /// <param name="inputOnly">Only takes input; <see cref="OverlayCompositor"/> does the showing.</param>
+    public OverlayView(OverlaySession session, AppSettings settings, PixelPoint origin, double scale, Size? size = null, bool inputOnly = false)
     {
         _session = session;
         _settings = settings;
@@ -38,14 +69,29 @@ internal sealed class OverlayView : Panel
         Scale = scale;
         // Transparent rather than none, so the view itself receives the pointer.
         Background = Brushes.Transparent;
-        var backdrop = new Layer(DrawBackdrop) { IsHitTestVisible = false };
-        _marks = new Layer(DrawMarks) { IsHitTestVisible = false };
-        RenderOptions.SetBitmapInterpolationMode(backdrop, BitmapInterpolationMode.None);
-        RenderOptions.SetBitmapInterpolationMode(_marks, BitmapInterpolationMode.None);
-        Children.Add(backdrop);
-        Children.Add(_marks);
-        session.Changed += (_, _) => Refresh();
         ClipToBounds = true;
+        _size = size;
+        if (inputOnly) return;
+        Add(DrawBackdrop);
+        Add(DrawVeil);
+        _highlight = Add(DrawHighlight);
+        var across = Add(ctx => DrawCrosshair(ctx, horizontal: true));
+        var down = Add(ctx => DrawCrosshair(ctx, horizontal: false));
+        _lines = [across, down];
+        _hints = Add(DrawHints);
+        var tagX = Add(ctx => LayOutPositionTag(horizontal: true)?.Draw(ctx));
+        var tagY = Add(ctx => LayOutPositionTag(horizontal: false)?.Draw(ctx));
+        var lens = Add(ctx => LayOutMagnifier()?.Draw(ctx));
+        _pointerLayers = [tagX, tagY, lens];
+        session.Changed += (_, _) => Update();
+    }
+
+    private Layer Add(Action<DrawingContext> draw)
+    {
+        var layer = new Layer(draw) { IsHitTestVisible = false };
+        RenderOptions.SetBitmapInterpolationMode(layer, BitmapInterpolationMode.None);
+        Children.Add(layer);
+        return layer;
     }
 
     /// <summary>This monitor's top-left in desktop pixels.</summary>
@@ -59,11 +105,20 @@ internal sealed class OverlayView : Panel
     /// <summary>The colours of the ring, crosshair and labels for the chosen style.</summary>
     private readonly record struct Scheme(Color Ring, Color Outline, IBrush Panel, IBrush Text, IBrush Subtle, IBrush Accent);
 
-    private Scheme Colours()
+    /// <summary>The crosshair's line and outline, and the selection's border.</summary>
+    public static (Color Ring, Color Outline, Color Accent) LineColours(AppSettings settings)
     {
-        var accent = Color.TryParse(_settings.AccentColor, out var a) ? a : Colors.DodgerBlue;
+        var scheme = Colours(settings);
+        return (scheme.Ring, scheme.Outline, ((ISolidColorBrush)scheme.Accent).Color);
+    }
+
+    private Scheme Colours() => Colours(_settings);
+
+    private static Scheme Colours(AppSettings settings)
+    {
+        var accent = Color.TryParse(settings.AccentColor, out var a) ? a : Colors.DodgerBlue;
         var dark = Application.Current?.ActualThemeVariant != ThemeVariant.Light;
-        var ring = _settings.OverlayColour switch
+        var ring = settings.OverlayColour switch
         {
             OverlayColour.Accent => accent,
             OverlayColour.White => Colors.White,
@@ -71,7 +126,7 @@ internal sealed class OverlayView : Panel
             _ => dark ? Colors.White : Color.FromRgb(0x1F, 0x23, 0x28),
         };
         // Dark labels go with a light ring and the other way round.
-        var darkPanel = _settings.OverlayColour switch
+        var darkPanel = settings.OverlayColour switch
         {
             OverlayColour.Black => false,
             OverlayColour.Theme => dark,
@@ -84,59 +139,93 @@ internal sealed class OverlayView : Panel
                 new SolidColorBrush(Color.FromRgb(0x11, 0x18, 0x27)), new SolidColorBrush(Color.FromRgb(0x4B, 0x55, 0x63)), new SolidColorBrush(accent));
     }
 
-    /// <summary>Redraws what's on top of the frozen desktop (after a move or a settings change).</summary>
-    public void Refresh() => _marks.InvalidateVisual();
-
-    /// <summary>The frozen desktop, one image pixel per device pixel.</summary>
-    private void DrawBackdrop(DrawingContext ctx)
+    /// <summary>Redraws everything on top of the frozen desktop (after a settings change).</summary>
+    public void Refresh()
     {
-        var snap = _session.Snapshot.Bounds;
-        var src = new Rect(Origin.X - snap.X, Origin.Y - snap.Y, Bounds.Width * Scale, Bounds.Height * Scale);
-        ctx.DrawImage(_session.Bitmap, src, new Rect(Bounds.Size));
+        _highlight?.InvalidateVisual();
+        _hints?.InvalidateVisual();
+        foreach (var layer in _lines) layer.InvalidateVisual();
+        foreach (var layer in _pointerLayers) layer.InvalidateVisual();
     }
 
-    private void DrawMarks(DrawingContext ctx)
+    /// <summary>Redraws what the pointer's move, or the drag, changed.</summary>
+    private void Update()
+    {
+        foreach (var layer in _lines) layer.InvalidateVisual();
+        var here = CursorIsHere;
+        if (here || _shownPointer)
+        {
+            foreach (var layer in _pointerLayers) layer.InvalidateVisual();
+        }
+        _shownPointer = here;
+        if (Highlight() != _shownHighlight) _highlight?.InvalidateVisual();
+        if (ShowsHints != _shownHints) _hints?.InvalidateVisual();
+    }
+
+    /// <summary>The frozen desktop, one image pixel per device pixel.</summary>
+    private void DrawBackdrop(DrawingContext ctx) => DrawDesktop(ctx, Screen);
+
+    private void DrawDesktop(DrawingContext ctx, Rect area)
     {
         var snap = _session.Snapshot.Bounds;
-        var bounds = new Rect(Bounds.Size);
+        var src = new Rect(Origin.X - snap.X + area.X * Scale, Origin.Y - snap.Y + area.Y * Scale, area.Width * Scale, area.Height * Scale);
+        ctx.DrawImage(_session.Bitmap, src, area);
+    }
+
+    private void DrawVeil(DrawingContext ctx) => ctx.FillRectangle(Veil, Screen);
+
+    /// <summary>This monitor, in layout units from its top-left.</summary>
+    private Rect Screen => new(_size ?? Bounds.Size);
+
+    /// <summary>The part the pointer is picking out, if any of it is on this monitor.</summary>
+    internal (Rect? Area, WindowInfo? Window) Highlight()
+    {
+        Rect? area = _session.Selection is { } s ? ToLocal(s) : _session.HoverWindow is { } w ? ToLocal(w.Bounds) : null;
+        if (area is not { } a || !a.Intersects(Screen)) return (null, null);
+        return (a, _session.Selection is null ? _session.HoverWindow : null);
+    }
+
+    /// <summary>The selection or the hovered window: the desktop again, undimmed, over the veil.
+    /// Cutting a hole in the veil instead would mean repainting the whole monitor.</summary>
+    private void DrawHighlight(DrawingContext ctx)
+    {
+        _shownHighlight = Highlight();
+        var (area, _) = _shownHighlight;
+        if (area is not { } h) return;
         var scheme = Colours();
+        DrawDesktop(ctx, h.Intersect(Screen));
+        ctx.DrawRectangle(null, new Pen(scheme.Accent, 1.5), h.Deflate(0.75));
+        LayOutPill()?.Draw(ctx);
+    }
 
-        // The veil, with a hole for the selection or the hovered window.
-        Rect? hole = _session.Selection is { } sel ? ToLocal(sel) : _session.HoverWindow is { } w ? ToLocal(w.Bounds) : null;
-        DrawVeil(ctx, bounds, hole);
-
-        var magnifier = _settings.Magnifier;
-        if (hole is { } h)
+    /// <summary>The label on the highlight: the hovered window's title and size, or the
+    /// selection's size when there's no magnifier to show it.</summary>
+    internal Piece? LayOutPill()
+    {
+        var (area, win) = Highlight();
+        if (area is not { } h) return null;
+        if (win is not null)
         {
-            ctx.DrawRectangle(null, new Pen(scheme.Accent, 1.5), h.Deflate(0.75));
-            // The size sits with the magnifier while dragging; without one, at the selection's corner.
-            if (_session.Selection is { } s && magnifier == MagnifierStyle.Off)
-            {
-                DrawPill(ctx, scheme, $"{s.Width} × {s.Height}", new Point(h.X, h.Y - 6), above: true);
-            }
-            else if (_session.Selection is null && _session.HoverWindow is { } win)
-            {
-                var title = string.IsNullOrWhiteSpace(win.Title) ? win.ProcessName : win.Title;
-                if (title.Length > 60) title = title[..57] + "…";
-                DrawPill(ctx, scheme, $"{title}  ·  {win.Bounds.Width} × {win.Bounds.Height}", new Point(Math.Max(h.X, 0) + 6, Math.Max(h.Y, 0) + 6), above: false);
-            }
+            var title = string.IsNullOrWhiteSpace(win.Title) ? win.ProcessName : win.Title;
+            if (title.Length > 60) title = title[..57] + "…";
+            return LayOutPill($"{title}  ·  {win.Bounds.Width} × {win.Bounds.Height}", new Point(Math.Max(h.X, 0) + 6, Math.Max(h.Y, 0) + 6), above: false);
         }
+        return _session.Selection is { } s && _settings.Magnifier == MagnifierStyle.Off
+            ? LayOutPill($"{s.Width} × {s.Height}", new Point(h.X, h.Y - 6), above: true)
+            : null;
+    }
 
-        if (!_session.HasCursor) return;
-        var onThisScreen = _session.CursorScreen is { } cs && cs.Bounds.X == Origin.X && cs.Bounds.Y == Origin.Y
-            || new Rect(bounds.Size).Contains(ToLocal(_session.CursorX, _session.CursorY));
+    private bool CursorIsHere => _session.HasCursor
+        && (_session.CursorScreen is { } cs && cs.Bounds.X == Origin.X && cs.Bounds.Y == Origin.Y
+            || Screen.Contains(ToLocal(_session.CursorX, _session.CursorY)));
 
+    internal bool ShowsHints => CursorIsHere && _session.DragStart is null && _session.Selection is null;
+
+    /// <summary>The middle of the layout unit the pointer is in.</summary>
+    private Point Centre()
+    {
         var cursor = ToLocal(_session.CursorX, _session.CursorY);
-        var center = new Point(Math.Floor(cursor.X) + 0.5, Math.Floor(cursor.Y) + 0.5);
-        var diameter = Diameter();
-        // The crosshair stops at the lens's edge, or leaves a small gap round the pointer.
-        var gap = onThisScreen && magnifier == MagnifierStyle.Lens ? diameter / 2 + 3 : 5;
-        DrawCrosshair(ctx, scheme, bounds, center, gap);
-
-        if (!onThisScreen) return;
-        if (_session.DragStart is null && _session.Selection is null) DrawHints(ctx, scheme, bounds);
-        if (_settings.ShowPositionTags) DrawPositionTags(ctx, scheme, bounds, center);
-        if (magnifier != MagnifierStyle.Off) DrawMagnifier(ctx, scheme, bounds, center, diameter, magnifier == MagnifierStyle.Lens);
+        return new Point(Math.Floor(cursor.X) + 0.5, Math.Floor(cursor.Y) + 0.5);
     }
 
     private double Diameter() => _settings.MagnifierSize switch
@@ -146,25 +235,21 @@ internal sealed class OverlayView : Panel
         _ => 140,
     };
 
-    private static void DrawVeil(DrawingContext ctx, Rect bounds, Rect? hole)
+    /// <summary>Where the crosshair's arms cross, how far from there they start and end.</summary>
+    internal (Point Centre, double Gap, double Reach) LayOutCrosshair()
     {
-        if (hole is not { } h || !h.Intersects(bounds))
-        {
-            ctx.FillRectangle(Veil, bounds);
-            return;
-        }
-        h = h.Intersect(bounds);
-        ctx.FillRectangle(Veil, new Rect(0, 0, bounds.Width, h.Top));
-        ctx.FillRectangle(Veil, new Rect(0, h.Bottom, bounds.Width, bounds.Height - h.Bottom));
-        ctx.FillRectangle(Veil, new Rect(0, h.Top, h.Left, h.Height));
-        ctx.FillRectangle(Veil, new Rect(h.Right, h.Top, bounds.Width - h.Right, h.Height));
+        // The crosshair stops at the lens's edge, or leaves a small gap round the pointer.
+        var gap = CursorIsHere && _settings.Magnifier == MagnifierStyle.Lens ? Diameter() / 2 + 3 : 5;
+        return (Centre(), gap, _settings.Crosshair == CrosshairStyle.Short ? gap + 16 : double.PositiveInfinity);
     }
 
     /// <summary>A thin line in the ring's colour on a contrasting outline, readable on anything.</summary>
-    private void DrawCrosshair(DrawingContext ctx, Scheme scheme, Rect bounds, Point c, double gap)
+    private void DrawCrosshair(DrawingContext ctx, bool horizontal)
     {
-        if (_settings.Crosshair == CrosshairStyle.Off) return;
-        var reach = _settings.Crosshair == CrosshairStyle.Short ? gap + 16 : double.PositiveInfinity;
+        if (!_session.HasCursor || _settings.Crosshair == CrosshairStyle.Off) return;
+        var scheme = Colours();
+        var bounds = Screen;
+        var (c, gap, reach) = LayOutCrosshair();
         var outline = new Pen(new SolidColorBrush(scheme.Outline), 3);
         var line = new Pen(new SolidColorBrush(scheme.Ring), 1);
         void Segment(Point a, Point b)
@@ -172,36 +257,49 @@ internal sealed class OverlayView : Panel
             ctx.DrawLine(outline, a, b);
             ctx.DrawLine(line, a, b);
         }
-        Segment(new Point(Math.Max(0, c.X - reach), c.Y), new Point(c.X - gap, c.Y));
-        Segment(new Point(c.X + gap, c.Y), new Point(Math.Min(bounds.Width, c.X + reach), c.Y));
-        Segment(new Point(c.X, Math.Max(0, c.Y - reach)), new Point(c.X, c.Y - gap));
-        Segment(new Point(c.X, c.Y + gap), new Point(c.X, Math.Min(bounds.Height, c.Y + reach)));
+        if (horizontal)
+        {
+            Segment(new Point(Math.Max(0, c.X - reach), c.Y), new Point(c.X - gap, c.Y));
+            Segment(new Point(c.X + gap, c.Y), new Point(Math.Min(bounds.Width, c.X + reach), c.Y));
+        }
+        else
+        {
+            Segment(new Point(c.X, Math.Max(0, c.Y - reach)), new Point(c.X, c.Y - gap));
+            Segment(new Point(c.X, c.Y + gap), new Point(c.X, Math.Min(bounds.Height, c.Y + reach)));
+        }
     }
 
-    /// <summary>X at the bottom edge and Y at the left edge, where the crosshair meets them.</summary>
-    private void DrawPositionTags(DrawingContext ctx, Scheme scheme, Rect bounds, Point c)
+    /// <summary>X at the bottom edge or Y at the left edge, where the crosshair meets them.</summary>
+    internal Piece? LayOutPositionTag(bool horizontal)
     {
+        if (!CursorIsHere || !_settings.ShowPositionTags) return null;
         var snap = _session.Snapshot.Bounds;
-        DrawTag(ctx, scheme, $"x {_session.CursorX - snap.X}", new Point(c.X, bounds.Height - 6), horizontal: true, bounds);
-        DrawTag(ctx, scheme, $"y {_session.CursorY - snap.Y}", new Point(6, c.Y), horizontal: false, bounds);
-    }
-
-    private static void DrawTag(DrawingContext ctx, Scheme scheme, string text, Point at, bool horizontal, Rect bounds)
-    {
-        var ft = Format(text, Mono, 11.5, scheme.Text);
+        var bounds = Screen;
+        var c = Centre();
+        var scheme = Colours();
+        var ft = Format(horizontal ? $"x {_session.CursorX - snap.X}" : $"y {_session.CursorY - snap.Y}", Mono, 11.5, scheme.Text);
         var w = ft.Width + 12;
         var h = ft.Height + 6;
         var rect = horizontal
-            ? new Rect(Math.Clamp(at.X - w / 2, 2, bounds.Width - w - 2), at.Y - h, w, h)
-            : new Rect(at.X, Math.Clamp(at.Y - h / 2, 2, bounds.Height - h - 2), w, h);
-        ctx.DrawRectangle(scheme.Panel, null, new RoundedRect(rect, 5));
-        ctx.DrawText(ft, new Point(rect.X + 6, rect.Y + 3));
+            ? new Rect(Math.Clamp(c.X - w / 2, 2, bounds.Width - w - 2), bounds.Height - 6 - h, w, h)
+            : new Rect(6, Math.Clamp(c.Y - h / 2, 2, bounds.Height - h - 2), w, h);
+        return new Piece(rect.Inflate(1), ctx =>
+        {
+            ctx.DrawRectangle(scheme.Panel, null, new RoundedRect(rect, 5));
+            ctx.DrawText(ft, new Point(rect.X + 6, rect.Y + 3));
+        });
     }
 
     /// <summary>The magnified pixels, as a lens on the pointer or beside it, with the size (or
     /// position) and colour in a label under it.</summary>
-    private void DrawMagnifier(DrawingContext ctx, Scheme scheme, Rect bounds, Point c, double diameter, bool onPointer)
+    internal Piece? LayOutMagnifier()
     {
+        if (!CursorIsHere || _settings.Magnifier == MagnifierStyle.Off) return null;
+        var scheme = Colours();
+        var bounds = Screen;
+        var c = Centre();
+        var diameter = Diameter();
+        var onPointer = _settings.Magnifier == MagnifierStyle.Lens;
         var zoom = Math.Clamp(_settings.MagnifierZoom, 3, 20);
         var round = _settings.MagnifierShape == MagnifierShape.Round;
 
@@ -227,51 +325,6 @@ internal sealed class OverlayView : Panel
         var grid = new Rect(lensCenter.X - zoom / 2.0 - half * zoom, lensCenter.Y - zoom / 2.0 - half * zoom, cells * zoom, cells * zoom);
         var snap = _session.Snapshot.Bounds;
 
-        using (ctx.PushGeometryClip(shape))
-        {
-            ctx.FillRectangle(Brushes.Black, lens);
-            var sx0 = cx - half;
-            var sy0 = cy - half;
-            var visible = new Snipium.Core.Imaging.PixelRect(sx0, sy0, cells, cells).Intersect(snap);
-            if (!visible.IsEmpty)
-            {
-                var srcRect = new Rect(visible.X - snap.X, visible.Y - snap.Y, visible.Width, visible.Height);
-                var dst = new Rect(grid.X + (visible.X - sx0) * zoom, grid.Y + (visible.Y - sy0) * zoom, visible.Width * zoom, visible.Height * zoom);
-                ctx.DrawImage(_session.Bitmap, srcRect, dst);
-            }
-            // Mid-grey, so the grid shows on white pixels as well as dark ones.
-            var gridPen = new Pen(new SolidColorBrush(Color.FromArgb(0x38, 0x80, 0x80, 0x80)), 1);
-            for (var i = 1; i < cells; i++)
-            {
-                ctx.DrawLine(gridPen, new Point(grid.X + i * zoom, grid.Y), new Point(grid.X + i * zoom, grid.Bottom));
-                ctx.DrawLine(gridPen, new Point(grid.X, grid.Y + i * zoom), new Point(grid.Right, grid.Y + i * zoom));
-            }
-            var mid = new Rect(grid.X + half * zoom, grid.Y + half * zoom, zoom, zoom);
-            // The crosshair carries on through the magnified pixels, stopping short of the
-            // pointer's pixel, so an edge can be lined up against it.
-            if (_settings.CrosshairInMagnifier)
-            {
-                var outline = new Pen(new SolidColorBrush(scheme.Outline), 3);
-                var line = new Pen(new SolidColorBrush(scheme.Ring), 1);
-                var m = mid.Center;
-                var gap = zoom / 2.0 + 4;
-                void Segment(Point a, Point b)
-                {
-                    ctx.DrawLine(outline, a, b);
-                    ctx.DrawLine(line, a, b);
-                }
-                Segment(new Point(lens.X, m.Y), new Point(m.X - gap, m.Y));
-                Segment(new Point(m.X + gap, m.Y), new Point(lens.Right, m.Y));
-                Segment(new Point(m.X, lens.Y), new Point(m.X, m.Y - gap));
-                Segment(new Point(m.X, m.Y + gap), new Point(m.X, lens.Bottom));
-            }
-            // The pixel under the pointer: a black-and-white outline readable on any colour.
-            ctx.DrawRectangle(null, new Pen(Brushes.Black, 3), mid.Inflate(1));
-            ctx.DrawRectangle(null, new Pen(Brushes.White, 1.5), mid.Inflate(1));
-        }
-        ctx.DrawGeometry(null, new Pen(new SolidColorBrush(scheme.Outline), 4), shape);
-        ctx.DrawGeometry(null, new Pen(new SolidColorBrush(scheme.Ring), 2), shape);
-
         // Size while dragging, otherwise the position; then the colour under the pointer.
         var argb = _session.ArgbAt(cx, cy);
         var colour = Color.FromUInt32(argb | 0xFF000000);
@@ -285,35 +338,102 @@ internal sealed class OverlayView : Panel
         if (y + height > bounds.Height - 4) y = lens.Y - 8 - height;
         var x = Math.Clamp(lensCenter.X - width / 2, 4, Math.Max(4, bounds.Width - width - 4));
         var label = new Rect(x, y, width, height);
-        ctx.DrawRectangle(scheme.Panel, null, new RoundedRect(label, height / 2));
-        ctx.DrawText(a, new Point(label.X + 10, label.Y + (height - a.Height) / 2));
-        var swatch = new Rect(label.X + 10 + a.Width + 12, label.Y + (height - 12) / 2, 12, 12);
-        ctx.DrawRectangle(new SolidColorBrush(colour), new Pen(scheme.Subtle, 1), new RoundedRect(swatch, 3));
-        ctx.DrawText(b, new Point(swatch.Right + 6, label.Y + (height - b.Height) / 2));
+
+        return new Piece(lens.Inflate(3).Union(label.Inflate(1)), ctx =>
+        {
+            // Before the lens: drawn straight to a bitmap, Avalonia 12.1 loses what follows the
+            // first shape after a geometry clip.
+            ctx.DrawRectangle(scheme.Panel, null, new RoundedRect(label, height / 2));
+            ctx.DrawText(a, new Point(label.X + 10, label.Y + (height - a.Height) / 2));
+            var swatch = new Rect(label.X + 10 + a.Width + 12, label.Y + (height - 12) / 2, 12, 12);
+            ctx.DrawRectangle(new SolidColorBrush(colour), new Pen(scheme.Subtle, 1), new RoundedRect(swatch, 3));
+            ctx.DrawText(b, new Point(swatch.Right + 6, label.Y + (height - b.Height) / 2));
+
+            using (ctx.PushGeometryClip(shape))
+            {
+                ctx.FillRectangle(Brushes.Black, lens);
+                var sx0 = cx - half;
+                var sy0 = cy - half;
+                var visible = new Snipium.Core.Imaging.PixelRect(sx0, sy0, cells, cells).Intersect(snap);
+                if (!visible.IsEmpty)
+                {
+                    var srcRect = new Rect(visible.X - snap.X, visible.Y - snap.Y, visible.Width, visible.Height);
+                    var dst = new Rect(grid.X + (visible.X - sx0) * zoom, grid.Y + (visible.Y - sy0) * zoom, visible.Width * zoom, visible.Height * zoom);
+                    ctx.DrawImage(_session.Bitmap, srcRect, dst);
+                }
+                // Mid-grey, so the grid shows on white pixels as well as dark ones.
+                var gridPen = new Pen(new SolidColorBrush(Color.FromArgb(0x38, 0x80, 0x80, 0x80)), 1);
+                for (var i = 1; i < cells; i++)
+                {
+                    ctx.DrawLine(gridPen, new Point(grid.X + i * zoom, grid.Y), new Point(grid.X + i * zoom, grid.Bottom));
+                    ctx.DrawLine(gridPen, new Point(grid.X, grid.Y + i * zoom), new Point(grid.Right, grid.Y + i * zoom));
+                }
+                var mid = new Rect(grid.X + half * zoom, grid.Y + half * zoom, zoom, zoom);
+                // The crosshair carries on through the magnified pixels, stopping short of the
+                // pointer's pixel, so an edge can be lined up against it.
+                if (_settings.CrosshairInMagnifier)
+                {
+                    var outline = new Pen(new SolidColorBrush(scheme.Outline), 3);
+                    var line = new Pen(new SolidColorBrush(scheme.Ring), 1);
+                    var m = mid.Center;
+                    var gap = zoom / 2.0 + 4;
+                    void Segment(Point a, Point b)
+                    {
+                        ctx.DrawLine(outline, a, b);
+                        ctx.DrawLine(line, a, b);
+                    }
+                    Segment(new Point(lens.X, m.Y), new Point(m.X - gap, m.Y));
+                    Segment(new Point(m.X + gap, m.Y), new Point(lens.Right, m.Y));
+                    Segment(new Point(m.X, lens.Y), new Point(m.X, m.Y - gap));
+                    Segment(new Point(m.X, m.Y + gap), new Point(m.X, lens.Bottom));
+                }
+                // The pixel under the pointer: a black-and-white outline readable on any colour.
+                ctx.DrawRectangle(null, new Pen(Brushes.Black, 3), mid.Inflate(1));
+                ctx.DrawRectangle(null, new Pen(Brushes.White, 1.5), mid.Inflate(1));
+            }
+            ctx.DrawGeometry(null, new Pen(new SolidColorBrush(scheme.Outline), 4), shape);
+            ctx.DrawGeometry(null, new Pen(new SolidColorBrush(scheme.Ring), 2), shape);
+        });
     }
 
-    private void DrawHints(DrawingContext ctx, Scheme scheme, Rect bounds)
+    private void DrawHints(DrawingContext ctx)
     {
+        _shownHints = ShowsHints;
+        LayOutHints()?.Draw(ctx);
+    }
+
+    internal Piece? LayOutHints()
+    {
+        if (!ShowsHints) return null;
+        var scheme = Colours();
         var text = _session.Purpose == OverlayPurpose.Text
             ? "Drag over text to copy it   ·   Esc cancel"
             : "Drag to select   ·   Click a window   ·   Enter whole screen   ·   C copy colour   ·   Esc cancel";
         var ft = Format(text, UiBold, 13, scheme.Text);
         var w = ft.Width + 28;
-        var rect = new Rect((bounds.Width - w) / 2, 18, w, 34);
-        ctx.DrawRectangle(scheme.Panel, null, new RoundedRect(rect, 17));
-        ctx.DrawText(ft, new Point(rect.X + 14, rect.Y + (34 - ft.Height) / 2));
+        var rect = new Rect((Screen.Width - w) / 2, 18, w, 34);
+        return new Piece(rect.Inflate(1), ctx =>
+        {
+            ctx.DrawRectangle(scheme.Panel, null, new RoundedRect(rect, 17));
+            ctx.DrawText(ft, new Point(rect.X + 14, rect.Y + (34 - ft.Height) / 2));
+        });
     }
 
-    private void DrawPill(DrawingContext ctx, Scheme scheme, string text, Point at, bool above)
+    private Piece LayOutPill(string text, Point at, bool above)
     {
+        var scheme = Colours();
         var ft = Format(text, UiBold, 12, Brushes.White);
         var w = ft.Width + 16;
         var h = ft.Height + 8;
         var y = above ? at.Y - h : at.Y;
         if (y < 2) y = above ? at.Y + 12 : 2;
-        var x = Math.Clamp(at.X, 2, Math.Max(2, Bounds.Width - w - 2));
-        ctx.DrawRectangle(scheme.Accent, null, new RoundedRect(new Rect(x, y, w, h), 5));
-        ctx.DrawText(ft, new Point(x + 8, y + 4));
+        var x = Math.Clamp(at.X, 2, Math.Max(2, Screen.Width - w - 2));
+        var rect = new Rect(x, y, w, h);
+        return new Piece(rect.Inflate(1), ctx =>
+        {
+            ctx.DrawRectangle(scheme.Accent, null, new RoundedRect(rect, 5));
+            ctx.DrawText(ft, new Point(x + 8, y + 4));
+        });
     }
 
     private static FormattedText Format(string text, Typeface face, double size, IBrush brush) =>

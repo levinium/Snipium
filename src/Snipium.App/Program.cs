@@ -50,6 +50,10 @@ internal static class Program
         AppBuilder.Configure<App>()
             .UsePlatformDetect()
             .With(new MacOSPlatformOptions { ShowInDock = false })
+            // The capture overlay draws one picture of the whole desktop: 33 MB per 4K monitor.
+            // Avalonia's default budget is smaller than that, and a picture over the budget is
+            // sent to the graphics card again for every frame. This is a ceiling, not a reservation.
+            .With(new SkiaOptions { MaxGpuResourceSizeBytes = 512L * 1024 * 1024 })
             .WithInterFont()
             .LogToTrace();
 }

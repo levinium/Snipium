@@ -121,8 +121,9 @@ internal sealed class CaptureController(AppHost host)
         using var session = new OverlaySession(snapshot, windows, purpose);
         var screens = (_screensHelper ??= new Window()).Screens.All;
         var map = ScreenMapping.Map(screens, snapshot);
-        var overlays = screens.Select(s => new OverlayWindow(session, Settings, s, map[s])).ToList();
         if (host.Platform.Capture.GetCursorPosition() is { } c) session.MoveCursor(c.X, c.Y);
+        using var stage = OverlayStage.Create(session, Settings, screens, map);
+        var overlays = stage.Windows;
 
         foreach (var o in overlays) o.Show();
         var active = overlays.FirstOrDefault(o => session.CursorScreen is { } cs && o.DesktopOrigin == new PixelPoint(cs.Bounds.X, cs.Bounds.Y)) ?? overlays[0];

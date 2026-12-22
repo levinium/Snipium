@@ -12,14 +12,20 @@ namespace Snipium.App.Capture;
 internal sealed class OverlayWindow : Window
 {
     private readonly OverlaySession _session;
-    private readonly OverlayView _view;
+    private readonly AppSettings _settings;
+    private readonly Snipium.Core.Imaging.PixelRect _desktopRect;
+    private readonly double _pixelsPerUnit;
+    private OverlayView _view;
+    private bool _composed;
     private bool _spaceHeld;
     private (int X, int Y) _last;
     private readonly PixelPoint _position;
 
-    public OverlayWindow(OverlaySession session, AppSettings settings, Screen screen, Snipium.Core.Imaging.PixelRect desktopRect)
+    public OverlayWindow(OverlaySession session, AppSettings settings, Screen screen, Snipium.Core.Imaging.PixelRect desktopRect, OverlayCompositor? compositor = null)
     {
         _session = session;
+        _settings = settings;
+        _desktopRect = desktopRect;
         WindowDecorations = Avalonia.Controls.WindowDecorations.None;
         Topmost = true;
         ShowInTaskbar = false;
@@ -36,17 +42,23 @@ internal sealed class OverlayWindow : Window
 
         // Device pixels of the captured image per layout unit of this window: the screen's scale on
         // Windows and Linux; on macOS, where Avalonia measures screens in points, the Retina factor.
-        var pixelsPerUnit = desktopRect.Width / Width;
-        _view = new OverlayView(session, settings, new PixelPoint(desktopRect.X, desktopRect.Y), pixelsPerUnit) { Focusable = true };
+        _pixelsPerUnit = desktopRect.Width / Width;
+        _composed = compositor is not null;
+        _view = CreateView();
         Content = _view;
-
-        _view.PointerMoved += (_, e) =>
+        if (compositor is not null && OperatingSystem.IsWindows())
         {
-            var p = e.GetPosition(_view);
-            Move(p);
-        };
-        _view.PointerPressed += OnPressed;
-        _view.PointerReleased += (_, e) =>
+            compositor.Add(TryGetPlatformHandle()?.Handle ?? throw new InvalidOperationException("The overlay window has no handle."), _view, desktopRect);
+        }
+    }
+
+    private OverlayView CreateView()
+    {
+        var size = new Size(_desktopRect.Width / _pixelsPerUnit, _desktopRect.Height / _pixelsPerUnit);
+        var view = new OverlayView(_session, _settings, new PixelPoint(_desktopRect.X, _desktopRect.Y), _pixelsPerUnit, size, inputOnly: _composed) { Focusable = true };
+        view.PointerMoved += (_, e) => Move(e.GetPosition(_view));
+        view.PointerPressed += OnPressed;
+        view.PointerReleased += (_, e) =>
         {
             if (e.InitialPressMouseButton == MouseButton.Left && _session.DragStart is not null)
             {
@@ -54,7 +66,18 @@ internal sealed class OverlayWindow : Window
                 _session.EndDrag();
             }
         };
-        _view.PointerExited += (_, _) => _view.Refresh();
+        view.PointerExited += (_, _) => _view.Refresh();
+        return view;
+    }
+
+    /// <summary>Goes back to Avalonia drawing the overlay, when the compositor has failed.</summary>
+    public void DrawOrdinarily()
+    {
+        if (!_composed) return;
+        _composed = false;
+        var focused = _view.IsFocused;
+        Content = _view = CreateView();
+        if (focused) _view.Focus();
     }
 
     protected override void OnOpened(EventArgs e)

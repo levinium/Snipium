@@ -121,6 +121,70 @@ using (var session = new OverlaySession(snapshot, [], OverlayPurpose.Text))
     win.Close();
 }
 
+// ---- Only what changed is repainted: nothing stale may be left on either of two monitors ----
+{
+    var left = new PixelRect(0, 0, 800, 900);
+    var right = new PixelRect(800, 0, 800, 900);
+    var two = new DesktopSnapshot(desktop, new PixelRect(0, 0, 1600, 900),
+        [new ScreenInfo("Left", left, left, 1, true), new ScreenInfo("Right", right, right, 1, false)]);
+    using var session = new OverlaySession(two, windows, OverlayPurpose.Image);
+    session.MoveCursor(300, 300); // on the window before anything is shown
+    var shown = new[] { left, right }.Select(r =>
+    {
+        var view = new OverlayView(session, host.Settings, new PixelPoint(r.X, r.Y), 1);
+        var win = new Window { Width = r.Width, Height = r.Height, Content = view };
+        win.Show();
+        return (View: view, Win: win);
+    }).ToList();
+    Pump(200);
+    void Same(string when)
+    {
+        foreach (var (view, win) in shown)
+        {
+            Pump(100);
+            using var partial = win.CaptureRenderedFrame()!;
+            var a = ImageIO.FromBitmap(partial);
+            view.Refresh();
+            view.InvalidateVisual();
+            Pump(100);
+            using var full = win.CaptureRenderedFrame()!;
+            Check(a.Pixels.AsSpan().SequenceEqual(ImageIO.FromBitmap(full).Pixels), $"overlay repaints cleanly: {when}, monitor at x {view.Origin.X}");
+        }
+    }
+    session.MoveCursor(60, 800);
+    Same("leaving the window it opened on");
+    session.MoveCursor(1200, 400);
+    Same("moving to the other monitor");
+    session.BeginDrag();
+    session.MoveCursor(500, 700);
+    Same("dragging across monitors");
+    session.MoveCursor(1000, 500);
+    Same("shrinking the selection back");
+    session.CancelDrag();
+    session.MoveCursor(1100, 300);
+    Same("cancelling the drag");
+    foreach (var (_, win) in shown) win.Close();
+}
+
+// ---- The Windows compositor gets each piece as its own bitmap; the lens must bring its label ----
+{
+    using var session = new OverlaySession(snapshot, [], OverlayPurpose.Image);
+    var view = new OverlayView(session, host.Settings, new PixelPoint(0, 0), 1.5, new Size(1600 / 1.5, 900 / 1.5));
+    session.MoveCursor(700, 400);
+    var piece = view.LayOutMagnifier()!.Value;
+    var (left, top) = ((int)(piece.Area.X * 1.5), (int)(piece.Area.Y * 1.5));
+    using var bitmap = new Avalonia.Media.Imaging.RenderTargetBitmap(new PixelSize(320, 320), new Vector(144, 144));
+    piece.DrawInto(bitmap, left, top, 1.5);
+    var image = ImageIO.FromBitmap(bitmap);
+    File.WriteAllBytes(Path.Combine(output, "03b-overlay-lens-piece.png"), ImageIO.Encode(image, ImageFormat.Png));
+    var under = session.ArgbAt(700, 400);
+    var swatch = 0;
+    for (var y = 225; y < 320; y++)
+        for (var x = 0; x < 320; x++)
+            if (image.GetArgb(x, y) == under) swatch++;
+    Check(swatch > 100, $"the lens piece has its label, with the colour swatch ({swatch} px)");
+}
+
 // ---- Magnifier and crosshair styles ----
 {
     var look = host.Settings.Clone();
