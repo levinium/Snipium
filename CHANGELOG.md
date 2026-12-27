@@ -22,6 +22,12 @@ Numbering follows the usual three parts, `MAJOR.MINOR.PATCH`: PATCH for fixes on
 capability, MAJOR for a change that breaks an existing setup, such as settings that will not load
 or default shortcuts moving under someone who has learned them.
 
+## 0.4.0 — 27 December 2026
+
+- The magnifier now sits beside the pointer by default, so what you're pointing at stays in view.
+  If you've saved your settings since 0.2.0, yours stays where it was: choose **On the pointer** or
+  **Beside the pointer** in **Settings > Capture > Magnifier and crosshair**.
+
 ## 0.3.0 — 22 December 2026
 
 - **Check for updates…** in the tray opens a small window that shows the check, then says you have

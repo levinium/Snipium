@@ -259,6 +259,7 @@ using (var session = new OverlaySession(snapshot, [], OverlayPurpose.Text))
 // ---- Magnifier and crosshair styles ----
 {
     var look = host.Settings.Clone();
+    look.Magnifier = MagnifierStyle.Lens;
     look.OverlayColour = OverlayColour.White;
     using var session = new OverlaySession(snapshot, [], OverlayPurpose.Image);
     var view = new OverlayView(session, look, new PixelPoint(0, 0), 1);
@@ -549,12 +550,12 @@ Check(!saveBar.IsVisible, "the saved note goes away by itself");
         var before = Render();
         var combo = settings.GetVisualDescendants().OfType<ComboBox>()
             .First(c => c.ItemsSource is IEnumerable<string> items && items.Contains("On the pointer"));
-        combo.SelectedIndex = 1;
+        combo.SelectedIndex = 0;
         var after = Render();
         var changed = 0;
         for (var i = 0; i < before.Pixels.Length; i += 4) if (before.Pixels[i] != after.Pixels[i]) changed++;
-        Check(changed > 1000, "choosing 'Beside the pointer' redraws the preview");
-        Check(((AppSettings)sField.GetValue(settings)!).Magnifier == MagnifierStyle.Beside, "the choice is kept for saving");
+        Check(changed > 1000, "choosing 'On the pointer' redraws the preview");
+        Check(((AppSettings)sField.GetValue(settings)!).Magnifier == MagnifierStyle.Lens, "the choice is kept for saving");
         settings.Discard();
     }
 }

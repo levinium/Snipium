@@ -9,10 +9,10 @@ public class AppSettingsTests
         JsonSerializer.Deserialize(json, SettingsJson.Default.AppSettings)!;
 
     [Fact]
-    public void MagnifierDefaultsToARoundLensOnThePointer()
+    public void MagnifierDefaultsToARoundLensBesideThePointer()
     {
         var s = new AppSettings();
-        Assert.Equal(MagnifierStyle.Lens, s.Magnifier);
+        Assert.Equal(MagnifierStyle.Beside, s.Magnifier);
         Assert.Equal(MagnifierShape.Round, s.MagnifierShape);
         Assert.Equal(MagnifierSize.Medium, s.MagnifierSize);
         Assert.Equal(OverlayColour.Theme, s.OverlayColour);
@@ -33,17 +33,23 @@ public class AppSettingsTests
     public void OldSwitchesLeftOnKeepTheNewDefaults()
     {
         var s = Read("""{ "ShowMagnifier": true, "ShowCrosshair": true }""");
-        Assert.Equal(MagnifierStyle.Lens, s.Magnifier);
+        Assert.Equal(MagnifierStyle.Beside, s.Magnifier);
         Assert.Equal(CrosshairStyle.Full, s.Crosshair);
+    }
+
+    [Fact]
+    public void AMagnifierSavedOnThePointerStaysThere()
+    {
+        Assert.Equal(MagnifierStyle.Lens, Read("""{ "Magnifier": "Lens" }""").Magnifier);
     }
 
     [Fact]
     public void OldSwitchesAreNotWrittenAgain()
     {
-        var json = new AppSettings { Magnifier = MagnifierStyle.Beside }.ToJson();
+        var json = new AppSettings { Magnifier = MagnifierStyle.Lens }.ToJson();
         Assert.DoesNotContain("ShowMagnifier", json);
         Assert.DoesNotContain("ShowCrosshair", json);
-        Assert.Contains("\"Magnifier\": \"Beside\"", json);
-        Assert.Equal(MagnifierStyle.Beside, Read(json).Magnifier);
+        Assert.Contains("\"Magnifier\": \"Lens\"", json);
+        Assert.Equal(MagnifierStyle.Lens, Read(json).Magnifier);
     }
 }

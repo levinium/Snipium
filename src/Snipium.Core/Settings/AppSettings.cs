@@ -10,9 +10,9 @@ public enum ImageFormat { Png, Jpeg, WebP, Bmp }
 /// <summary>Where the pixel magnifier sits while selecting.</summary>
 public enum MagnifierStyle
 {
-    /// <summary>A lens centred on the pointer, magnifying exactly what it's on (the default).</summary>
+    /// <summary>A lens centred on the pointer, magnifying exactly what it's on.</summary>
     Lens,
-    /// <summary>Beside the pointer, touching it, flipping away from the screen's edges.</summary>
+    /// <summary>Beside the pointer, touching it, flipping away from the screen's edges (the default).</summary>
     Beside,
     Off,
 }
@@ -61,7 +61,7 @@ public sealed class AppSettings
     public AfterCapture AfterCapture { get; set; } = AfterCapture.ShowPreview;
     /// <summary>Copy to the clipboard as well, whatever AfterCapture says (Greenshot-style).</summary>
     public bool AlwaysCopyToClipboard { get; set; } = true;
-    public MagnifierStyle Magnifier { get; set; } = MagnifierStyle.Lens;
+    public MagnifierStyle Magnifier { get; set; } = MagnifierStyle.Beside;
     public MagnifierShape MagnifierShape { get; set; } = MagnifierShape.Round;
     public MagnifierSize MagnifierSize { get; set; } = MagnifierSize.Medium;
     /// <summary>Magnifier zoom factor: how many screen pixels each captured pixel becomes.</summary>
