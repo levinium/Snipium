@@ -74,15 +74,6 @@
     },
     {
       "PackageId": "Snipium",
-      "Version": "0.3.0",
-      "Type": "Full",
-      "FileName": "Snipium-0.3.0-win-x64-full.nupkg",
-      "SHA1": "51FA9D3D965381703B557081DDDAA50D5857B433",
-      "SHA256": "BD1846694996F5BED7C5690A48BFC3F9B5F708696A15CBBEC891D36C8A649FF6",
-      "Size": 429845858
-    },
-    {
-      "PackageId": "Snipium",
       "Version": "0.4.0",
       "Type": "Full",
       "FileName": "Snipium-0.4.0-win-x64-full.nupkg",
@@ -98,6 +89,15 @@
       "SHA1": "A1569B8039E2673710AB2C69FA7A99842513E243",
       "SHA256": "7D9E9FE4C43422BE6BDD20B83BDAB943F88446B72F830D1406C4F894DC8B08D4",
       "Size": 99675
+    },
+    {
+      "PackageId": "Snipium",
+      "Version": "0.3.0",
+      "Type": "Full",
+      "FileName": "Snipium-0.3.0-win-x64-full.nupkg",
+      "SHA1": "51FA9D3D965381703B557081DDDAA50D5857B433",
+      "SHA256": "BD1846694996F5BED7C5690A48BFC3F9B5F708696A15CBBEC891D36C8A649FF6",
+      "Size": 429845858
     }
   ]
 }

@@ -48,20 +48,38 @@
     {
       "PackageId": "Snipium",
       "Version": "0.3.0",
-      "Type": "Full",
-      "FileName": "Snipium-0.3.0-osx-arm64-full.nupkg",
-      "SHA1": "68B2130015AAB5A163C39AEE1B3A7A49B8E91F58",
-      "SHA256": "936A8C9B9C0996928AFAC9AD682F7E1E77D0F98F08A9B8192461E30D770F67EA",
-      "Size": 434852273
-    },
-    {
-      "PackageId": "Snipium",
-      "Version": "0.3.0",
       "Type": "Delta",
       "FileName": "Snipium-0.3.0-osx-arm64-delta.nupkg",
       "SHA1": "F0AD06B129742A2243FB0509B47AD7B894079F98",
       "SHA256": "9F2C85476177A0268581D3CDD189154083BB19558F911A674522CE911B6BE309",
       "Size": 202196
+    },
+    {
+      "PackageId": "Snipium",
+      "Version": "0.4.0",
+      "Type": "Full",
+      "FileName": "Snipium-0.4.0-osx-arm64-full.nupkg",
+      "SHA1": "4860C40A946A2960C682E0366BA6FD9409133D46",
+      "SHA256": "D25160F86024142D0A618B1DAC696DF5E6C4CEE52E9C08D1976659D64D6531E5",
+      "Size": 434852256
+    },
+    {
+      "PackageId": "Snipium",
+      "Version": "0.4.0",
+      "Type": "Delta",
+      "FileName": "Snipium-0.4.0-osx-arm64-delta.nupkg",
+      "SHA1": "40C6667CE2ACF854DE93EA91EC8860A37A4A13E9",
+      "SHA256": "584F8C9A89EDC9A8989BC3AEC809E5D76F2EB21879A8EAB032B26EF5B55FBA61",
+      "Size": 96018
+    },
+    {
+      "PackageId": "Snipium",
+      "Version": "0.3.0",
+      "Type": "Full",
+      "FileName": "Snipium-0.3.0-osx-arm64-full.nupkg",
+      "SHA1": "68B2130015AAB5A163C39AEE1B3A7A49B8E91F58",
+      "SHA256": "936A8C9B9C0996928AFAC9AD682F7E1E77D0F98F08A9B8192461E30D770F67EA",
+      "Size": 434852273
     }
   ]
 }

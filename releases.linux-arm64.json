@@ -66,15 +66,6 @@
     {
       "PackageId": "Snipium",
       "Version": "0.3.0",
-      "Type": "Full",
-      "FileName": "Snipium-0.3.0-linux-arm64-full.nupkg",
-      "SHA1": "4699F6DEC3845E3D1868DF902066D0BF7A87684D",
-      "SHA256": "6580EB308B25120AFDF9368D1E202415FE7861666CCF40F5EF772DA326FA7B30",
-      "Size": 429420580
-    },
-    {
-      "PackageId": "Snipium",
-      "Version": "0.3.0",
       "Type": "Delta",
       "FileName": "Snipium-0.3.0-linux-arm64-delta.nupkg",
       "SHA1": "880F91887A8C4AB8D925A2D2289D8301CF444994",
@@ -98,6 +89,15 @@
       "SHA1": "34E6025953E064E9A838E23877DC9F6B92F52D62",
       "SHA256": "CF58967383FBAE0100916BEBFEDBAB57CBCA82EEB79912935484FAC591E6C98A",
       "Size": 359367
+    },
+    {
+      "PackageId": "Snipium",
+      "Version": "0.3.0",
+      "Type": "Full",
+      "FileName": "Snipium-0.3.0-linux-arm64-full.nupkg",
+      "SHA1": "4699F6DEC3845E3D1868DF902066D0BF7A87684D",
+      "SHA256": "6580EB308B25120AFDF9368D1E202415FE7861666CCF40F5EF772DA326FA7B30",
+      "Size": 429420580
     }
   ]
 }
