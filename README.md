@@ -28,8 +28,8 @@ only thing Snipium ever asks the internet is whether a newer version exists.
 | --- | --- |
 | Windows, 64-bit (Intel or AMD) | **[Snipium-win-x64-Setup.exe](https://github.com/levinium/Snipium/releases/latest/download/Snipium-win-x64-Setup.exe)** |
 | Windows on ARM | **[Snipium-win-arm64-Setup.exe](https://github.com/levinium/Snipium/releases/latest/download/Snipium-win-arm64-Setup.exe)** |
-| Mac with Apple silicon (M1 and later) | **[Snipium-osx-arm64-Setup.pkg](https://github.com/levinium/Snipium/releases/latest/download/Snipium-osx-arm64-Setup.pkg)** |
-| Mac with an Intel processor | **[Snipium-osx-x64-Setup.pkg](https://github.com/levinium/Snipium/releases/latest/download/Snipium-osx-x64-Setup.pkg)** |
+| Mac with Apple silicon (M1 and later) | **[Snipium-osx-arm64-Setup.pkg](https://github.com/levinium/Snipium/releases/download/v0.3.0/Snipium-osx-arm64-Setup.pkg)** (0.3.0; updates itself when a newer Mac version is out) |
+| Mac with an Intel processor | **[Snipium-osx-x64-Setup.pkg](https://github.com/levinium/Snipium/releases/download/v0.2.1/Snipium-osx-x64-Setup.pkg)** (0.2.1; updates itself when a newer Mac version is out) |
 | Linux, 64-bit | **[Snipium-linux-x64.AppImage](https://github.com/levinium/Snipium/releases/latest/download/Snipium-linux-x64.AppImage)** |
 | Linux on ARM | **[Snipium-linux-arm64.AppImage](https://github.com/levinium/Snipium/releases/latest/download/Snipium-linux-arm64.AppImage)** |
 
