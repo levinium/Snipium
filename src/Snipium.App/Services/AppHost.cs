@@ -12,6 +12,7 @@ using Snipium.Core.Imaging;
 using Snipium.Core.Platform;
 using Snipium.Core.Settings;
 using Snipium.Core.Storage;
+using Snipium.Platform.Windows;
 
 namespace Snipium.App.Services;
 
@@ -90,6 +91,13 @@ internal sealed class AppHost
                 [("Settings", ShowSettings)], important: true);
         }
 
+        // Updated by hand, moved, or the task was deleted: say so rather than quietly not do it.
+        if (Settings.RunAsAdministrator && Platform.Integration.IsAdministrator == false)
+        {
+            Toasts.Show("Snipium isn't running as administrator", "Windows has to be asked again.",
+                [("Set up again", () => _ = ChangeAdministratorAsync())], important: true);
+        }
+
         Handle(line, fromLaunch: true);
     }
 
@@ -113,6 +121,7 @@ internal sealed class AppHost
     {
         var hotkeysChanged = !settings.Hotkeys.OrderBy(p => p.Key).SequenceEqual(Settings.Hotkeys.OrderBy(p => p.Key));
         var startChanged = settings.StartWithOs != Settings.StartWithOs;
+        var administratorChanged = settings.RunAsAdministrator != Settings.RunAsAdministrator;
         var printChanged = settings.TakeOverPrintScreen != Settings.TakeOverPrintScreen;
         Settings = settings;
         SaveSettings();
@@ -123,6 +132,46 @@ internal sealed class AppHost
         if (hotkeysChanged || printChanged) ApplyHotkeys();
         if (startChanged || printChanged) ApplyOsIntegration(firstRun: false);
         Tray.Refresh();
+        if (administratorChanged) _ = ChangeAdministratorAsync();
+    }
+
+    /// <summary>Sets up or removes running as administrator, as Settings says. Turning it on
+    /// restarts Snipium; turned off, it has ordinary rights from its next start.</summary>
+    private async Task ChangeAdministratorAsync()
+    {
+        if (!OperatingSystem.IsWindows() || Environment.ProcessPath is not { } exe) return;
+        if (!Settings.RunAsAdministrator)
+        {
+            await Task.Run(ElevatedStart.Remove);
+            if (ElevatedStart.IsElevated) Toasts.Show("Snipium will run normally", "From the next time it starts.", important: true);
+            return;
+        }
+
+        if (await Task.Run(() => OperatingSystem.IsWindows() ? ElevatedStart.SetUp(exe) : null) is { } problem)
+        {
+            Settings.RunAsAdministrator = false;
+            SaveSettings();
+            _settingsWindow?.Close();
+            Toasts.Show("Snipium can't run as administrator", problem, important: true);
+            return;
+        }
+        if (ElevatedStart.IsElevated) return;
+
+        if (!ConfirmCloseEditors())
+        {
+            Toasts.Show("Restart Snipium to finish", "It runs as administrator from its next start.", important: true);
+            return;
+        }
+        // An update that's waiting restarts Snipium too, and that start hands over just the same.
+        if (Updater.ReadyVersion is not null)
+        {
+            RestartToUpdate();
+            return;
+        }
+        var start = new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = false };
+        foreach (var a in new[] { "--after", Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture), "--settings" }) start.ArgumentList.Add(a);
+        using var _ = System.Diagnostics.Process.Start(start);
+        Quit();
     }
 
     public void SaveSettings()

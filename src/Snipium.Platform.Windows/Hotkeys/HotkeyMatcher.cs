@@ -84,6 +84,10 @@ internal sealed class HotkeyMatcher
         return rejected;
     }
 
+    /// <summary>The current bindings as (virtual key, modifiers, action).</summary>
+    public IReadOnlyList<(int Vk, HotkeyModifiers Mods, CaptureAction Action)> Bindings =>
+        [.. _bindings.Select(b => (b.Key.Vk, b.Key.Mods, b.Value))];
+
     /// <summary>Processes one key event; <paramref name="fired"/> is set when a binding matched.</summary>
     public KeyDecision Process(int vk, bool isUp, out CaptureAction? fired)
     {

@@ -127,6 +127,8 @@ public sealed class AppSettings
     public ThemeChoice Theme { get; set; } = ThemeChoice.System;
     public string AccentColor { get; set; } = "#3B82F6";
     public bool StartWithOs { get; set; } = true;
+    /// <summary>Windows only: run with administrator rights, to work with programs that do.</summary>
+    public bool RunAsAdministrator { get; set; }
     public bool CheckForUpdates { get; set; } = true;
     public bool ShowTrayNotifications { get; set; } = true;
     /// <summary>Set once the first-run welcome has been shown.</summary>

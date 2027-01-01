@@ -2,6 +2,8 @@ using System.Runtime.Versioning;
 using Avalonia;
 using Snipium.App.Services;
 using Snipium.Core.Storage;
+using Snipium.Core.Settings;
+using Snipium.Platform.Windows;
 using Velopack;
 
 namespace Snipium.App;
@@ -28,6 +30,12 @@ internal static class Program
             return 0;
         }
 
+        if (OperatingSystem.IsWindows())
+        {
+            if (args is [ElevatedStart.SetUpArgument, var user]) return ElevatedStart.RunSetUp(user, Environment.ProcessPath!);
+            args = WaitForPrevious(args);
+        }
+
         // A second launch ("snipium --capture region", a file to edit, or just starting it again)
         // hands its request to the copy already in the tray and exits.
         if (SingleInstance.TryForward(args))
@@ -35,10 +43,45 @@ internal static class Program
             return 0;
         }
 
+        if (OperatingSystem.IsWindows() && HandOverToAdministrator(args)) return 0;
+
         AppDomain.CurrentDomain.UnhandledException += (_, e) => CrashLog.Write(e.ExceptionObject);
         TaskScheduler.UnobservedTaskException += (_, e) => { CrashLog.Write(e.Exception); e.SetObserved(); };
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args, Avalonia.Controls.ShutdownMode.OnExplicitShutdown);
         return 0;
+    }
+
+    /// <summary>Snipium restarting itself: "--after 1234" lets that copy finish closing first.</summary>
+    private static string[] WaitForPrevious(string[] args)
+    {
+        if (args is not ["--after", var id, .. var rest]) return args;
+        try
+        {
+            using var previous = System.Diagnostics.Process.GetProcessById(int.Parse(id, System.Globalization.CultureInfo.InvariantCulture));
+            previous.WaitForExit(15_000);
+        }
+        catch (Exception e) when (e is ArgumentException or FormatException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            // It has gone already.
+        }
+        return rest;
+    }
+
+    /// <summary>When the user wants Snipium to run as administrator and this copy isn't, starts one
+    /// that is and passes the request on. False to carry on as this copy.</summary>
+    [SupportedOSPlatform("windows")]
+    private static bool HandOverToAdministrator(string[] args)
+    {
+        if (ElevatedStart.IsElevated || !SettingsStore.Load().RunAsAdministrator) return false;
+        if (!ElevatedStart.IsSetUpFor(Environment.ProcessPath!) || !ElevatedStart.TryRun()) return false;
+
+        // The task always starts it quietly in the tray; anything more is sent once it's listening.
+        for (var i = 0; i < 40; i++)
+        {
+            if (SingleInstance.TryForward([.. args, "--tray"])) return true;
+            Thread.Sleep(250);
+        }
+        return false;
     }
 
     [SupportedOSPlatform("windows")]

@@ -1,5 +1,8 @@
 using System.IO.Pipes;
 using System.Security.Cryptography;
+using System.Runtime.Versioning;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text;
 
 namespace Snipium.App.Services;
@@ -20,8 +23,9 @@ internal static class SingleInstance
         try
         {
             var line = CommandLine.Parse(args);
-            using var pipe = new NamedPipeClientStream(".", PipeName, PipeDirection.Out, PipeOptions.CurrentUserOnly);
+            using var pipe = new NamedPipeClientStream(".", PipeName, PipeDirection.Out, OperatingSystem.IsWindows() ? PipeOptions.None : PipeOptions.CurrentUserOnly);
             pipe.Connect(TimeSpan.FromMilliseconds(300));
+            if (OperatingSystem.IsWindows() && !BelongsToThisUser(pipe)) return false;
             using var writer = new StreamWriter(pipe, new UTF8Encoding(false));
             foreach (var arg in line.ToArgs()) writer.WriteLine(arg);
             writer.Flush();
@@ -33,6 +37,30 @@ internal static class SingleInstance
         }
     }
 
+    private static NamedPipeServerStream CreatePipe() => OperatingSystem.IsWindows()
+        ? CreateWindowsPipe()
+        : new NamedPipeServerStream(PipeName, PipeDirection.In, 1, PipeTransmissionMode.Byte, PipeOptions.CurrentUserOnly);
+
+    /// <summary>For this user only, like CurrentUserOnly. That option counts the same user with and
+    /// without administrator rights as two people, and a running copy may have them when a later
+    /// launch doesn't.</summary>
+    [SupportedOSPlatform("windows")]
+    private static NamedPipeServerStream CreateWindowsPipe()
+    {
+        var user = WindowsIdentity.GetCurrent().User!;
+        var security = new PipeSecurity();
+        security.SetOwner(user);
+        security.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+        security.AddAccessRule(new PipeAccessRule(user, PipeAccessRights.FullControl, AccessControlType.Allow));
+        return NamedPipeServerStreamAcl.Create(PipeName, PipeDirection.In, 1, PipeTransmissionMode.Byte, PipeOptions.None, 0, 0, security);
+    }
+
+    /// <summary>Someone else's program could have made a pipe of this name first.</summary>
+    [SupportedOSPlatform("windows")]
+    private static bool BelongsToThisUser(PipeStream pipe) =>
+        pipe.GetAccessControl().GetOwner(typeof(SecurityIdentifier)) is SecurityIdentifier owner &&
+        owner == WindowsIdentity.GetCurrent().User;
+
     /// <summary>Receives later launches' arguments for the life of the app, on a background thread.</summary>
     public static void Listen(Action<IReadOnlyList<string>> received)
     {
@@ -42,7 +70,7 @@ internal static class SingleInstance
             {
                 try
                 {
-                    using var pipe = new NamedPipeServerStream(PipeName, PipeDirection.In, 1, PipeTransmissionMode.Byte, PipeOptions.CurrentUserOnly);
+                    using var pipe = CreatePipe();
                     pipe.WaitForConnection();
                     using var reader = new StreamReader(pipe, Encoding.UTF8);
                     var args = new List<string>();

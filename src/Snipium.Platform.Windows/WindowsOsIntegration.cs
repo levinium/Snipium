@@ -99,6 +99,17 @@ internal sealed class WindowsOsIntegration : IOsIntegration
         using var _ = Process.Start(start);
     }
 
+    public bool? IsAdministrator => ElevatedStart.IsElevated;
+
+    /// <summary>Explorer passes it to the desktop already running, which has ordinary rights; a
+    /// browser started by Snipium itself would be running as administrator.</summary>
+    public bool TryOpenUrl(string url)
+    {
+        if (!ElevatedStart.IsElevated) return false;
+        using var _ = Process.Start(new ProcessStartInfo("explorer.exe", $"\"{url}\"") { UseShellExecute = false });
+        return true;
+    }
+
     public void PlayCaptureSound() => ShutterPlayer.Play();
 
     public void PrepareCaptureSound() => ShutterPlayer.Wake();

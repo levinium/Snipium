@@ -353,6 +353,7 @@ internal sealed class ShowcasePlatform : IPlatform, IScreenCapture, IGlobalHotke
     public WindowInfo? GetForegroundWindow() => null;
 
     public bool StartsWithOs => true;
+    public bool? IsAdministrator => false;
     public void SetStartWithOs(bool enabled, string executable) { }
     public bool? OsPrintScreenDisabled => true;
     public bool TrySetOsPrintScreenDisabled(bool disabled, out string? message) { message = null; return true; }

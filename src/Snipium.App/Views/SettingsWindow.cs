@@ -429,6 +429,14 @@ internal sealed class SettingsWindow : Window
         var start = Group(page, "Start-up and notifications");
         Toggle(start, $"Start with {OsName}", _host.Updater.IsInstalled ? "Snipium waits in the tray, ready for Print Screen." : "Takes effect in the installed app; this is a development copy.",
             _s.StartWithOs, v => _s.StartWithOs = v, Symbol.Power);
+        if (_host.Platform.Integration.IsAdministrator is { } administrator)
+        {
+            Toggle(start, "Run as administrator",
+                "For when Esc or a shortcut doesn't work over a game or program that runs as administrator. " +
+                "Off is safer, and lets you drag files in from File Explorer." +
+                (administrator == _host.Settings.RunAsAdministrator ? "" : administrator ? " On now, until Snipium next starts." : " Not in effect yet."),
+                _s.RunAsAdministrator, v => _s.RunAsAdministrator = v, Symbol.Shield);
+        }
         Toggle(start, "Notifications", "A short note when a capture is saved or copied, or text is found.",
             _s.ShowTrayNotifications, v => _s.ShowTrayNotifications = v, Symbol.Alert);
 
@@ -809,7 +817,10 @@ internal sealed class SettingsWindow : Window
 
     private Button Link(string url)
     {
-        var b = Action("Open", Symbol.Open, async () => await Launcher.LaunchUriAsync(new Uri(url)));
+        var b = Action("Open", Symbol.Open, async () =>
+        {
+            if (!_host.Platform.Integration.TryOpenUrl(url)) await Launcher.LaunchUriAsync(new Uri(url));
+        });
         ToolTip.SetTip(b, url);
         return b;
     }

@@ -107,6 +107,14 @@ public interface IOsIntegration
     /// <summary>Opens a folder in the file manager, selecting the file when given.</summary>
     void RevealInFileManager(string path);
 
+    /// <summary>Whether this copy is running as administrator. Null where the setting to do that
+    /// doesn't exist (everywhere but Windows).</summary>
+    bool? IsAdministrator => null;
+
+    /// <summary>Opens a web page without passing on administrator rights. False when there are
+    /// none to keep back, and the caller opens it the ordinary way.</summary>
+    bool TryOpenUrl(string url) => false;
+
     /// <summary>Plays the built-in shutter recording (<see cref="ShutterSound"/>); silent where no audio player exists.</summary>
     void PlayCaptureSound() { }
 

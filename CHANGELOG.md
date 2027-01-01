@@ -18,9 +18,18 @@ version tag (`v0.1.0`) makes a release with that number; any other build of `mai
    and then adds the new version to the update lists on the `updates` branch, which is what
    installed copies read.
 
-Numbering follows the usual three parts, `MAJOR.MINOR.PATCH`: PATCH for fixes only, MINOR for new
-capability, MAJOR for a change that breaks an existing setup, such as settings that will not load
-or default shortcuts moving under someone who has learned them.
+Each release adds 0.0.1 to the last, for fixes and new features alike. The larger numbers are for
+a change that breaks an existing setup, such as settings that will not load or default shortcuts
+moving under someone who has learned them.
+
+## 0.4.1 — 1 January 2027
+
+- On Windows, shortcuts now work while a program running as administrator is in front, such as a
+  game started by a launcher that needs administrator rights. There, Print Screen on its own also
+  puts a picture of the whole screen on the clipboard, Esc doesn't cancel a selection until you've
+  clicked (right-click does), and other single keys such as F9 don't work.
+- **Settings > General > Run as administrator** (Windows, off by default) removes those limits. Windows
+  asks once, and Snipium then starts that way by itself.
 
 ## 0.4.0 — 27 December 2026
 

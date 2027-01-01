@@ -22,6 +22,11 @@ namespace Snipium.Platform.Windows.Hotkeys;
 /// <see cref="Pressed"/> event is raised from the thread pool. A watchdog re-arms the hook
 /// periodically in case Windows dropped it anyway.
 /// </para>
+/// <para>
+/// Windows gives the hook no keys at all while a program running as administrator is in front
+/// (unless Snipium is too), so for that time the shortcuts are registered with RegisterHotKey
+/// instead: see <see cref="RegisteredHotkeys"/>.
+/// </para>
 /// </summary>
 [SupportedOSPlatform("windows")]
 internal sealed class WindowsGlobalHotkeys : IGlobalHotkeys
@@ -36,6 +41,9 @@ internal sealed class WindowsGlobalHotkeys : IGlobalHotkeys
 
     private const uint WM_REHOOK = User32.WM_APP + 1;
 
+    /// <summary>Look again at which window is in front and which shortcuts are set.</summary>
+    private const uint WM_SYNC = User32.WM_APP + 2;
+
     private readonly HotkeyMatcher _matcher = new();
     private readonly bool _acceptInjected;
     private readonly INPUT[] _maskInput = new INPUT[2];
@@ -44,6 +52,8 @@ internal sealed class WindowsGlobalHotkeys : IGlobalHotkeys
 
     // Held in a field so the GC cannot collect the delegate while Windows holds a pointer to it.
     private User32.HookProc? _callback;
+    private User32.WinEventProc? _foregroundChanged;
+    private readonly RegisteredHotkeys _registered = new();
     private nint _hook;
     private uint _threadId;
     private long _lastCallbackTicks;
@@ -93,7 +103,12 @@ internal sealed class WindowsGlobalHotkeys : IGlobalHotkeys
         set => _matcher.Suspended = value;
     }
 
-    public IReadOnlyList<HotkeyBinding> Apply(IReadOnlyList<HotkeyBinding> bindings) => _matcher.SetBindings(bindings);
+    public IReadOnlyList<HotkeyBinding> Apply(IReadOnlyList<HotkeyBinding> bindings)
+    {
+        var rejected = _matcher.SetBindings(bindings);
+        if (_threadId != 0) User32.PostThreadMessage(_threadId, WM_SYNC, 0, 0);
+        return rejected;
+    }
 
     private void Run(ManualResetEventSlim ready)
     {
@@ -101,6 +116,9 @@ internal sealed class WindowsGlobalHotkeys : IGlobalHotkeys
         // Make sure the thread has a message queue before anyone posts to it.
         User32.PeekMessage(out _, 0, 0, 0, 0);
         Install();
+        _foregroundChanged = (_, _, hwnd, _, _, _, _) => SyncRegistered(hwnd);
+        var foregroundHook = User32.SetWinEventHook(User32.EVENT_SYSTEM_FOREGROUND, User32.EVENT_SYSTEM_FOREGROUND,
+            0, _foregroundChanged, 0, 0, User32.WINEVENT_OUTOFCONTEXT);
         ready.Set();
 
         while (User32.GetMessage(out var msg, 0, 0, 0) > 0)
@@ -111,16 +129,36 @@ internal sealed class WindowsGlobalHotkeys : IGlobalHotkeys
                 Reinstall();
                 continue;
             }
+            if (msg.hwnd == 0 && msg.message == WM_SYNC)
+            {
+                SyncRegistered(User32.GetForegroundWindow());
+                continue;
+            }
+            if (msg.message == User32.WM_HOTKEY)
+            {
+                if (!Suspended && _registered.TryGet(msg.wParam, out var action)) QueueRaise(action);
+                continue;
+            }
+            if (msg.message == User32.WM_CLIPBOARDUPDATE)
+            {
+                if (!Suspended && _registered.IsPrintScreen(msg.hwnd, out var action)) QueueRaise(action);
+                continue;
+            }
             User32.TranslateMessage(ref msg);
             User32.DispatchMessage(ref msg);
         }
 
+        _registered.Set(null);
+        if (foregroundHook != 0) User32.UnhookWinEvent(foregroundHook);
         if (_hook != 0)
         {
             User32.UnhookWindowsHookEx(_hook);
             _hook = 0;
         }
     }
+
+    private void SyncRegistered(nint foreground) =>
+        _registered.Set(ElevatedForeground.OutranksUs(foreground) ? _matcher.Bindings : null);
 
     private void Install()
     {
@@ -158,6 +196,8 @@ internal sealed class WindowsGlobalHotkeys : IGlobalHotkeys
     private void Watchdog()
     {
         var idle = (Stopwatch.GetTimestamp() - Volatile.Read(ref _lastCallbackTicks)) / (double)Stopwatch.Frequency;
+        // In case a change of window was missed; does nothing when all is as it should be.
+        if (_threadId != 0) User32.PostThreadMessage(_threadId, WM_SYNC, 0, 0);
         if (idle > 30 && _threadId != 0) User32.PostThreadMessage(_threadId, WM_REHOOK, 0, 0);
     }
 
@@ -193,8 +233,7 @@ internal sealed class WindowsGlobalHotkeys : IGlobalHotkeys
             if (fired is { } action)
             {
                 // Never raise the event here: a slow handler would get the hook removed.
-                ThreadPool.UnsafeQueueUserWorkItem(static state => state.Self.Raise(state.Action),
-                    (Self: this, Action: action), preferLocal: false);
+                QueueRaise(action);
             }
 
             if ((decision & KeyDecision.Swallow) != 0) return 1;
@@ -207,6 +246,10 @@ internal sealed class WindowsGlobalHotkeys : IGlobalHotkeys
 
         return User32.CallNextHookEx(0, nCode, wParam, lParam);
     }
+
+    private void QueueRaise(CaptureAction action) =>
+        ThreadPool.UnsafeQueueUserWorkItem(static state => state.Self.Raise(state.Action),
+            (Self: this, Action: action), preferLocal: false);
 
     private void Raise(CaptureAction action)
     {
@@ -240,5 +283,6 @@ internal sealed class WindowsGlobalHotkeys : IGlobalHotkeys
         if (_threadId != 0) User32.PostThreadMessage(_threadId, User32.WM_QUIT, 0, 0);
         _thread.Join(TimeSpan.FromSeconds(2));
         GC.KeepAlive(_callback);
+        GC.KeepAlive(_foregroundChanged);
     }
 }

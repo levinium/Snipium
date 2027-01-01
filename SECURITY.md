@@ -33,6 +33,24 @@ act on it or pass it on. Keystrokes are not logged, buffered, counted or sent an
 matches no shortcut leaves no trace of any kind. The code is in
 `src/Snipium.Platform.Windows/Hotkeys/WindowsGlobalHotkeys.cs`.
 
+Windows keeps the keys typed into a program running as administrator away from that hook. So that
+shortcuts work there too, Snipium registers them with `RegisterHotKey` while such a window is in
+front, and Windows then tells it only when one of those shortcuts is pressed. To know when, it
+checks the rights of whichever program is in front.
+
+Windows holds back Print Screen on its own there even so, and copies the screen to the clipboard
+itself. While such a window is in front, Snipium asks to be told when the clipboard changes, and
+treats a new picture that belongs to no program as that key press. It checks only that a picture
+is there and who put it there, and does not open the clipboard to do it.
+
+**Running as administrator.** Snipium doesn't, unless you turn on **Run as administrator** in
+Settings. That adds a task to Windows' Task Scheduler, which Windows asks you to allow once; from
+then on starting Snipium runs the task, without asking. The task can't be edited without
+administrator rights, but it starts Snipium from your own profile folder, where any program you run
+can change files. A malicious program could use that to gain administrator rights, so leave it off
+unless you need it. Turning it off, or uninstalling Snipium, removes the task. The code is in
+`src/Snipium.Platform.Windows/ElevatedStart.cs`.
+
 **Print Screen on Windows 11.** To own the key, Snipium switches off Windows' own "Use the Print
 screen key to open screen capture" setting, a per-user value under
 `HKEY_CURRENT_USER\Control Panel\Keyboard`. Turning **Take over Print Screen** off in Settings gives
