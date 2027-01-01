@@ -93,15 +93,6 @@
     {
       "PackageId": "Snipium",
       "Version": "0.4.1",
-      "Type": "Full",
-      "FileName": "Snipium-0.4.1-win-x64-full.nupkg",
-      "SHA1": "521AFB991D3C585170DE61F5000EAC29F945D518",
-      "SHA256": "781E6D8477E9B243F9B7BEF81C93C328C2A636F655C77038AD3B3B61901974DE",
-      "Size": 429855961
-    },
-    {
-      "PackageId": "Snipium",
-      "Version": "0.4.1",
       "Type": "Delta",
       "FileName": "Snipium-0.4.1-win-x64-delta.nupkg",
       "SHA1": "74F3F135D80F42F5383ACF274DBC3D4742F72ACF",
@@ -116,6 +107,33 @@
       "SHA1": "31F8D4942E53F0C8F7B88EE13D5A8447BF41B1F6",
       "SHA256": "19F6EAD4E3C55D9AC9FB1EA0949CDFBCC2DBE7E7869B3C97477EC672D4509EFD",
       "Size": 429845831
+    },
+    {
+      "PackageId": "Snipium",
+      "Version": "0.4.2",
+      "Type": "Full",
+      "FileName": "Snipium-0.4.2-win-x64-full.nupkg",
+      "SHA1": "8F7EA94661EA0BC5D9C4248460D7864A07A6AD98",
+      "SHA256": "4A17407921B22695BDAD2E1D4AEACAF4AC0851D34FF0C553A417DAE157816CA6",
+      "Size": 429856207
+    },
+    {
+      "PackageId": "Snipium",
+      "Version": "0.4.2",
+      "Type": "Delta",
+      "FileName": "Snipium-0.4.2-win-x64-delta.nupkg",
+      "SHA1": "1065E0045779BF74ED02A32F1C09AEC84ED9E635",
+      "SHA256": "B53D43254F38A620EE921C12D23F98E25EAAEB0FCB4746985ACFE14A8922B437",
+      "Size": 146546
+    },
+    {
+      "PackageId": "Snipium",
+      "Version": "0.4.1",
+      "Type": "Full",
+      "FileName": "Snipium-0.4.1-win-x64-full.nupkg",
+      "SHA1": "521AFB991D3C585170DE61F5000EAC29F945D518",
+      "SHA256": "781E6D8477E9B243F9B7BEF81C93C328C2A636F655C77038AD3B3B61901974DE",
+      "Size": 429855961
     }
   ]
 }
