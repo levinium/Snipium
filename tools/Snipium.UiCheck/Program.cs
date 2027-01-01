@@ -685,6 +685,44 @@ foreach (var dark in new[] { false, true })
 }
 app.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Light;
 
+// ---- Running as administrator: the restart from the note at start-up, and what Settings says ----
+{
+    const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+    // As it arrives through the task: the restart's own argument plus --tray, sent between copies.
+    var sent = CommandLine.Parse([.. CommandLine.Parse([CommandLine.ConfirmAdministratorArgument, "--tray"]).ToArgs()]);
+    Check(sent is { ConfirmAdministrator: true, Tray: true, Settings: false }, "the request to confirm administrator survives being passed between copies");
+
+    foreach (var (isAdministrator, wanted, says) in new[]
+             { (true, true, "Snipium is running as administrator now. For"), (true, false, "Snipium is still running as administrator, until it next starts. For"), (false, true, "Not in effect yet. For"), (false, false, "For") })
+    {
+        var other = new AppHost(app, null, new AdministratorPlatform(isAdministrator));
+        other.Settings.RunAsAdministrator = wanted;
+        var page = new SettingsWindow(other) { Width = 860, Height = 900 };
+        page.Show();
+        Pump();
+        var text = page.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text ?? "").FirstOrDefault(t => t.Contains("For when Esc", StringComparison.Ordinal));
+        Check(text?.StartsWith(says, StringComparison.Ordinal) == true, $"Settings describes administrator correctly (is {isAdministrator}, wanted {wanted})");
+        if (isAdministrator && wanted)
+        {
+            page.GetVisualDescendants().OfType<TextBlock>().First(t => t.Text == text).BringIntoView();
+            Shot("39-settings-administrator", page);
+        }
+        page.Close();
+        if (!wanted) continue;
+
+        typeof(AppHost).GetMethod("Handle", flags)!.Invoke(other, [sent with { Tray = false }, false]);
+        Pump();
+        var notes = (List<ToastWindow>)typeof(ToastService).GetField("_open", flags)!.GetValue(other.Toasts)!;
+        var opened = typeof(AppHost).GetField("_settingsWindow", flags)!.GetValue(other);
+        Check(notes.Count == (isAdministrator ? 1 : 0) && opened is null, $"the restart confirms only when it worked, without opening Settings (is {isAdministrator})");
+        if (notes.Count == 1)
+        {
+            Shot("39-administrator-note", notes[0]);
+            notes[0].Close();
+        }
+    }
+}
+
 // ---- Shutter sound (the built-in recording) ----
 {
     var wav = Snipium.Core.Platform.ShutterSound.Wav;
@@ -746,6 +784,24 @@ static PixelImage FakeDesktop(int w, int h)
     var image = new PixelImage(w, h);
     System.Runtime.InteropServices.Marshal.Copy(bmp.GetPixels(), image.Pixels, 0, image.Pixels.Length);
     return image;
+}
+
+/// <summary>The do-nothing platform, with or without administrator rights.</summary>
+sealed class AdministratorPlatform(bool isAdministrator) : IPlatform, IOsIntegration
+{
+    private readonly NullPlatform _rest = new();
+    public string Name => _rest.Name;
+    public IScreenCapture Capture => _rest;
+    public IGlobalHotkeys Hotkeys => _rest;
+    public IWindowLocator Windows => _rest;
+    public IOsIntegration Integration => this;
+    public bool? IsAdministrator => isAdministrator;
+    public bool StartsWithOs => false;
+    public void SetStartWithOs(bool enabled, string executable) { }
+    public bool? OsPrintScreenDisabled => null;
+    public bool TrySetOsPrintScreenDisabled(bool disabled, out string? message) { message = null; return false; }
+    public void RevealInFileManager(string path) { }
+    public void Dispose() => _rest.Dispose();
 }
 
 /// <summary>An update feed that answers when told to.</summary>

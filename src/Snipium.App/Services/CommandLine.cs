@@ -6,8 +6,11 @@ namespace Snipium.App.Services;
 /// What a launch asks for. Lets desktops without global hotkeys (Wayland) bind Print Screen to
 /// "snipium --capture region", and lets "Open with Snipium" edit an image.
 /// </summary>
-internal sealed record CommandLine(CaptureAction? Capture, IReadOnlyList<string> Files, bool Tray, bool Settings)
+internal sealed record CommandLine(CaptureAction? Capture, IReadOnlyList<string> Files, bool Tray, bool Settings, bool ConfirmAdministrator = false)
 {
+    /// <summary>Snipium restarting itself as administrator from the note that offers it: say whether it worked.</summary>
+    public const string ConfirmAdministratorArgument = "--confirm-administrator";
+
     public const string Help = """
         Snipium: screenshots and markup.
 
@@ -24,6 +27,7 @@ internal sealed record CommandLine(CaptureAction? Capture, IReadOnlyList<string>
         var files = new List<string>();
         var tray = false;
         var settings = false;
+        var confirmAdministrator = false;
         for (var i = 0; i < args.Count; i++)
         {
             var a = args[i];
@@ -31,6 +35,7 @@ internal sealed record CommandLine(CaptureAction? Capture, IReadOnlyList<string>
             {
                 case "--tray": tray = true; break;
                 case "--settings": settings = true; break;
+                case ConfirmAdministratorArgument: confirmAdministrator = true; break;
                 case "--capture":
                     var kind = i + 1 < args.Count ? args[++i].ToLowerInvariant() : "region";
                     capture = kind switch
@@ -50,7 +55,7 @@ internal sealed record CommandLine(CaptureAction? Capture, IReadOnlyList<string>
                     break;
             }
         }
-        return new CommandLine(capture, files, tray, settings);
+        return new CommandLine(capture, files, tray, settings, confirmAdministrator);
     }
 
     /// <summary>Back to arguments, for sending to the running copy.</summary>
@@ -58,6 +63,7 @@ internal sealed record CommandLine(CaptureAction? Capture, IReadOnlyList<string>
     {
         if (Tray) yield return "--tray";
         if (Settings) yield return "--settings";
+        if (ConfirmAdministrator) yield return ConfirmAdministratorArgument;
         if (Capture is { } c)
         {
             yield return "--capture";

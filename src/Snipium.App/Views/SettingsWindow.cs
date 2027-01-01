@@ -432,9 +432,15 @@ internal sealed class SettingsWindow : Window
         if (_host.Platform.Integration.IsAdministrator is { } administrator)
         {
             Toggle(start, "Run as administrator",
+                (administrator, _host.Settings.RunAsAdministrator) switch
+                {
+                    (true, true) => "Snipium is running as administrator now. ",
+                    (true, false) => "Snipium is still running as administrator, until it next starts. ",
+                    (false, true) => "Not in effect yet. ",
+                    _ => "",
+                } +
                 "For when Esc or a shortcut doesn't work over a game or program that runs as administrator. " +
-                "Off is safer, and lets you drag files in from File Explorer." +
-                (administrator == _host.Settings.RunAsAdministrator ? "" : administrator ? " On now, until Snipium next starts." : " Not in effect yet."),
+                "Off is safer, and lets you drag files in from File Explorer.",
                 _s.RunAsAdministrator, v => _s.RunAsAdministrator = v, Symbol.Shield);
         }
         Toggle(start, "Notifications", "A short note when a capture is saved or copied, or text is found.",

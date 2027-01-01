@@ -22,6 +22,11 @@ Each release adds 0.0.1 to the last, for fixes and new features alike. The large
 a change that breaks an existing setup, such as settings that will not load or default shortcuts
 moving under someone who has learned them.
 
+## 0.4.2 — 1 January 2027
+
+- On Windows, **Set up again** on the note that Snipium isn't running as administrator now ends with a
+  note that it is, instead of opening Settings. Settings also says when Snipium is running that way.
+
 ## 0.4.1 — 1 January 2027
 
 - On Windows, shortcuts now work while a program running as administrator is in front, such as a

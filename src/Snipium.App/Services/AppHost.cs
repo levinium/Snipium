@@ -95,7 +95,7 @@ internal sealed class AppHost
         if (Settings.RunAsAdministrator && Platform.Integration.IsAdministrator == false)
         {
             Toasts.Show("Snipium isn't running as administrator", "Windows has to be asked again.",
-                [("Set up again", () => _ = ChangeAdministratorAsync())], important: true);
+                [("Set up again", () => _ = ChangeAdministratorAsync(fromNote: true))], important: true);
         }
 
         Handle(line, fromLaunch: true);
@@ -105,9 +105,14 @@ internal sealed class AppHost
     {
         foreach (var file in line.Files) OpenFile(file);
         if (line.Settings) ShowSettings();
+        // If it didn't work, Start has already said so.
+        if (line.ConfirmAdministrator && Platform.Integration.IsAdministrator == true)
+        {
+            Toasts.Show("Snipium is now running as administrator", "It starts this way by itself from now on.", important: true);
+        }
         if (line.Capture is { } action) Capture(action);
         // Started again with nothing to do (e.g. from the Start menu while in the tray): say where it is.
-        if (!fromLaunch && line.Files.Count == 0 && !line.Settings && line.Capture is null && !line.Tray)
+        if (!fromLaunch && line.Files.Count == 0 && !line.Settings && line.Capture is null && !line.Tray && !line.ConfirmAdministrator)
         {
             ShowSettings();
         }
@@ -136,8 +141,9 @@ internal sealed class AppHost
     }
 
     /// <summary>Sets up or removes running as administrator, as Settings says. Turning it on
-    /// restarts Snipium; turned off, it has ordinary rights from its next start.</summary>
-    private async Task ChangeAdministratorAsync()
+    /// restarts Snipium, back into Settings or, from the note at start-up, to a note that it
+    /// worked; turned off, it has ordinary rights from its next start.</summary>
+    private async Task ChangeAdministratorAsync(bool fromNote = false)
     {
         if (!OperatingSystem.IsWindows() || Environment.ProcessPath is not { } exe) return;
         if (!Settings.RunAsAdministrator)
@@ -169,7 +175,7 @@ internal sealed class AppHost
             return;
         }
         var start = new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = false };
-        foreach (var a in new[] { "--after", Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture), "--settings" }) start.ArgumentList.Add(a);
+        foreach (var a in new[] { "--after", Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture), fromNote ? CommandLine.ConfirmAdministratorArgument : "--settings" }) start.ArgumentList.Add(a);
         using var _ = System.Diagnostics.Process.Start(start);
         Quit();
     }
